@@ -21,11 +21,13 @@ STAGE="$STATE_DIR/stage"
 BACKUP="$STATE_DIR/backup"
 BVER="$STATE_DIR/backup.version"
 MANIFEST="$STATE_DIR/manifest.json"
+TRANSACTION="$STATE_DIR/transaction.version"
+INSTALLING="$STATE_DIR/installing"
 mkdir -p "$STATE_DIR" 2>/dev/null || { echo 'error=无法创建状态目录'; exit 1; }
 
 kv() { printf '%s=%s\n' "$1" "$2"; }
 clean() { printf '%s' "$*" | tr '\n\r' '  ' | sed 's/  *$//'; }
-fail() { rm -rf "$STAGE" "$STATE_DIR/paths" "$STATE_DIR/targets" "$STATE_DIR/shas" "$STATE_DIR/modes"; kv ok 0; kv error "$(clean "$*")"; exit 1; }
+fail() { if [ ! -f "$TRANSACTION" ]; then rm -rf "$STAGE" "$STATE_DIR/paths" "$STATE_DIR/targets" "$STATE_DIR/shas" "$STATE_DIR/modes"; fi; kv ok 0; kv error "$(clean "$*")"; exit 1; }
 
 current_version() {
   if [ -r "$VERSION_FILE" ]; then
@@ -70,11 +72,28 @@ do_status() {
 
 do_check() {
   cur=$(current_version)
-  latest=$(latest_version)
-  is_semver "$latest" || fail "无法连接更新服务器或没有可用版本（${REPO}）"
+  active=''
+  if [ -f "$TRANSACTION" ]; then
+    active=$(cat "$TRANSACTION")
+    is_semver "$active" || fail '更新记录格式错误，请检查更新状态'
+  fi
+  if [ -f "$INSTALLING" ] && ver_gt "$active" "$cur"; then
+    # Recover the interrupted install before switching releases.
+    latest=$active
+  else
+    # Never overwrite the active manifest during a failed recheck.
+    MANIFEST="$STATE_DIR/check.json"
+    latest=$(latest_version)
+    is_semver "$latest" || fail "无法连接更新服务器或没有可用版本（${REPO}）"
+    if ver_gt "$latest" "$cur"; then
+      download_manifest "$latest" || fail "无法下载或校验更新清单（v${latest}）"
+      if [ -n "$active" ] && [ "$active" != "$latest" ]; then
+        rm -f "$INSTALLING" "$TRANSACTION" || fail '无法切换更新版本'
+      fi
+    fi
+  fi
   kv ok 1; kv current "$cur"; kv latest "$latest"; kv repo "$REPO"
   if ver_gt "$latest" "$cur"; then
-    download_manifest "$latest" || fail "无法下载或校验更新清单（v${latest}）"
     notes=$(jsonfilter -i "$MANIFEST" -e '@.notes' 2>/dev/null | tr '\n\r' '  ')
     count=$(jsonfilter -i "$MANIFEST" -e '@.files[*].path' 2>/dev/null | wc -l | tr -d ' ')
     size=$(jsonfilter -i "$MANIFEST" -e '@.files[*].size' 2>/dev/null | awk '{s+=$1} END{print s+0}')
@@ -109,31 +128,59 @@ progress() { printf 'phase=%s\nstep=%s\ntotal=%s\n' "$1" "${2:-0}" "${3:-0}" > "
 
 do_apply() {
   cur=$(current_version)
-  latest=$(latest_version)
-  is_semver "$latest" || fail "无法连接更新服务器或没有可用版本（${REPO}）"
-  if ! ver_gt "$latest" "$cur"; then
-    kv ok 1; kv updated 0; kv version "$cur"; kv previous "$cur"; kv message '已是最新版本'; return 0
+  if [ -f "$TRANSACTION" ]; then
+    latest=$(tr -d ' \r\n' < "$TRANSACTION")
+    is_semver "$latest" || fail '更新记录格式错误，请检查更新状态'
+    if ! ver_gt "$latest" "$cur"; then
+      rm -rf "$STAGE" "$STATE_DIR/paths" "$STATE_DIR/targets" "$STATE_DIR/shas" "$STATE_DIR/modes"
+      rm -f "$TRANSACTION" "$INSTALLING"
+      kv ok 1; kv updated 0; kv version "$cur"; kv previous "$cur"; kv message '已是最新版本'; return 0
+    fi
+    [ -s "$MANIFEST" ] || fail '续传清单缺失，请重新检查更新'
+    [ "$(jsonfilter -i "$MANIFEST" -e '@.version' 2>/dev/null | tr -d '\r')" = "$latest" ] &&
+      [ "$(jsonfilter -i "$MANIFEST" -e '@.tag' 2>/dev/null | tr -d '\r')" = "v$latest" ] || fail '续传清单版本不匹配，请重新检查更新'
+  else
+    latest=$(latest_version)
+    is_semver "$latest" || fail "无法连接更新服务器或没有可用版本（${REPO}）"
+    if ! ver_gt "$latest" "$cur"; then
+      kv ok 1; kv updated 0; kv version "$cur"; kv previous "$cur"; kv message '已是最新版本'; return 0
+    fi
+    download_manifest "$latest" || fail "无法下载或校验更新清单（v${latest}）"
+    rm -rf "$STAGE" "$STATE_DIR/paths" "$STATE_DIR/targets" "$STATE_DIR/shas" "$STATE_DIR/modes"
+    mkdir -p "$STAGE" || fail '无法创建暂存目录'
+    jsonfilter -i "$MANIFEST" -e '@.files[*].path' > "$STATE_DIR/paths" 2>/dev/null
+    jsonfilter -i "$MANIFEST" -e '@.files[*].target' > "$STATE_DIR/targets" 2>/dev/null
+    jsonfilter -i "$MANIFEST" -e '@.files[*].sha256' 2>/dev/null | tr 'A-F' 'a-f' > "$STATE_DIR/shas"
+    jsonfilter -i "$MANIFEST" -e '@.files[*].mode' > "$STATE_DIR/modes" 2>/dev/null
   fi
-  download_manifest "$latest" || fail "无法下载或校验更新清单（v${latest}）"
-  rm -rf "$STAGE" "$STATE_DIR/paths" "$STATE_DIR/targets" "$STATE_DIR/shas" "$STATE_DIR/modes"
-  mkdir -p "$STAGE" || fail '无法创建暂存目录'
-  jsonfilter -i "$MANIFEST" -e '@.files[*].path' > "$STATE_DIR/paths" 2>/dev/null
-  jsonfilter -i "$MANIFEST" -e '@.files[*].target' > "$STATE_DIR/targets" 2>/dev/null
-  jsonfilter -i "$MANIFEST" -e '@.files[*].sha256' > "$STATE_DIR/shas" 2>/dev/null
-  jsonfilter -i "$MANIFEST" -e '@.files[*].mode' > "$STATE_DIR/modes" 2>/dev/null
+
   n=$(wc -l < "$STATE_DIR/paths" | tr -d ' ')
   [ "$n" -gt 0 ] || fail '更新清单为空'
   [ "$(wc -l < "$STATE_DIR/targets" | tr -d ' ')" = "$n" ] || fail '更新清单格式错误'
   [ "$(wc -l < "$STATE_DIR/shas" | tr -d ' ')" = "$n" ] || fail '更新清单格式错误'
   [ "$(wc -l < "$STATE_DIR/modes" | tr -d ' ')" = "$n" ] || fail '更新清单格式错误'
   [ -z "$(sort "$STATE_DIR/targets" | uniq -d)" ] || fail '更新清单包含重复目标'
-  i=1
-  while [ "$i" -le "$n" ]; do
-    progress download "$i" "$n"
-    path=$(sed -n "${i}p" "$STATE_DIR/paths" | tr -d '\r')
-    target=$(sed -n "${i}p" "$STATE_DIR/targets" | tr -d '\r')
-    sha=$(sed -n "${i}p" "$STATE_DIR/shas" | tr -d '\r' | tr 'A-F' 'a-f')
-    mode=$(sed -n "${i}p" "$STATE_DIR/modes" | tr -d '\r')
+
+  if [ ! -f "$TRANSACTION" ]; then
+    printf '%s\n' "$latest" > "$TRANSACTION.tmp" && mv "$TRANSACTION.tmp" "$TRANSACTION" || fail '无法保存更新状态'
+    if [ "$n" -gt 5 ]; then
+      kv ok 1; kv pending 1; kv phase prepare; kv step 0; kv total "$n"; return 0
+    fi
+  fi
+
+  # A prior rpcd timeout during file replacement leaves this marker. Restore the
+  # complete old snapshot before trying again, then reuse the verified stage.
+  if [ -f "$INSTALLING" ]; then
+    recover
+    rm -f "$INSTALLING" || fail '无法重置安装状态'
+  fi
+
+  # Large manifests download one missing file per rpcd call and resume from the
+  # checksum-verified stage. Small releases keep the single-call behavior.
+  i=0
+  while IFS= read -r path; do
+    i=$((i + 1))
+    IFS= read -r target <&3 && IFS= read -r sha <&4 && IFS= read -r mode <&5 || fail '更新清单格式错误'
     case "$path" in files/*) ;; *) fail "非法源路径：$path" ;; esac
     case "$path" in *..*) fail "非法源路径：$path" ;; esac
     case "$target" in
@@ -141,27 +188,41 @@ do_apply() {
       *) fail "目标路径不在允许范围：$target" ;;
     esac
     case "$target" in *..*) fail "非法目标路径：$target" ;; esac
-    case "$mode" in 644|755) ;; *) fail "非法权限：$mode" ;; esac
+    case "$mode" in 644|755) ;; *) fail "非法权限：$target" ;; esac
     case "$sha" in *[!0-9a-f]*|'') fail "校验值无效：$target" ;; esac
     [ ${#sha} -eq 64 ] || fail "校验值长度错误：$target"
     dest="$STAGE$target"
-    mkdir -p "$(dirname "$dest")" || fail "无法创建暂存目录：$target"
-    fetch "$CDN@$latest/$path" "$dest" || fetch "$CDN_ALT@$latest/$path" "$dest" || fail "下载失败：$target"
-    actual=$(sha256sum "$dest" | awk '{print $1}' | tr 'A-F' 'a-f')
-    [ "$actual" = "$sha" ] || fail "校验失败：$target"
-    case "$target" in
-      /www/cgi-bin/campus-peer|/usr/bin/campus-*|/etc/hotplug.d/iface/95-campus) sh -n "$dest" 2>/dev/null || fail "脚本语法检查失败：$target" ;;
-      *.json|*.webmanifest) jsonfilter -i "$dest" -e '@' >/dev/null 2>&1 || fail "JSON 格式检查失败：$target" ;;
-    esac
-    i=$((i + 1))
-  done
+    valid=0
+    if [ -f "$dest" ]; then
+      actual=$(sha256sum "$dest" | awk '{print $1}' | tr 'A-F' 'a-f')
+      [ "$actual" = "$sha" ] && valid=1
+    fi
+    if [ "$valid" != 1 ]; then
+      progress download "$i" "$n"
+      mkdir -p "${dest%/*}" || fail "无法创建暂存目录：$target"
+      # Only validated files may be resumed, even if rpcd kills us after fetch.
+      part="$STATE_DIR/download.part"
+      fetch "$CDN@$latest/$path" "$part" || fetch "$CDN_ALT@$latest/$path" "$part" || fail "下载失败：$target"
+      actual=$(sha256sum "$part" | awk '{print $1}' | tr 'A-F' 'a-f')
+      [ "$actual" = "$sha" ] || fail "校验失败：$target"
+      case "$target" in
+        /www/cgi-bin/campus-peer|/usr/bin/campus-*|/etc/hotplug.d/iface/95-campus) sh -n "$part" 2>/dev/null || fail "脚本语法检查失败：$target" ;;
+        *.json|*.webmanifest) jsonfilter -i "$part" -e '@' >/dev/null 2>&1 || fail "JSON 格式检查失败：$target" ;;
+      esac
+      mv "$part" "$dest" || fail "暂存失败：$target"
+      if [ "$n" -gt 5 ]; then
+        kv ok 1; kv pending 1; kv phase download; kv step "$i"; kv total "$n"; return 0
+      fi
+    fi
+  done < "$STATE_DIR/paths" 3< "$STATE_DIR/targets" 4< "$STATE_DIR/shas" 5< "$STATE_DIR/modes" || fail '无法读取更新清单'
+  [ "$i" -eq "$n" ] || fail '更新清单不完整'
 
-  # 全部备份成功后才替换上一份恢复点。
+  # All files are staged and verified before replacing any device file.
   pending="$STATE_DIR/pending"
   rm -rf "$pending"
   mkdir -p "$pending/backup" || fail '无法创建备份目录'
   if [ -f "$VERSION_FILE" ]; then cp "$VERSION_FILE" "$pending/backup.version" || fail 版本备份失败; fi
-  : > "$pending/newfiles"
+  : > "$pending/newfiles" || fail '无法记录新增文件'
   i=1
   while [ "$i" -le "$n" ]; do
     target=$(sed -n "${i}p" "$STATE_DIR/targets" | tr -d '\r')
@@ -170,14 +231,14 @@ do_apply() {
       mkdir -p "$pending/backup$(dirname "$target")" || fail "无法创建备份目录：$target"
       cp -p "$tpath" "$pending/backup$target" || fail "备份失败：$target"
     else
-      printf '%s\n' "$target" >> "$pending/newfiles"
+      printf '%s\n' "$target" >> "$pending/newfiles" || fail '无法记录新增文件'
     fi
     i=$((i + 1))
   done
-
   (cd "$pending" && find . -type f > ../backup.paths && while read -r file; do sha256sum "$file" || exit 1; done < ../backup.paths > backup.sha256 && sha256sum -c backup.sha256 >/dev/null) || fail '备份校验失败'
   rm -rf "$BACKUP" "$BVER" "$STATE_DIR/backup.sha256" "$STATE_DIR/newfiles" || fail '无法准备备份'
   mv "$pending"/* "$STATE_DIR/" || fail '无法保存完整备份'
+  touch "$INSTALLING" || fail '无法记录安装状态'
   i=1
   while [ "$i" -le "$n" ]; do
     target=$(sed -n "${i}p" "$STATE_DIR/targets" | tr -d '\r')
@@ -192,28 +253,29 @@ do_apply() {
     fi
     i=$((i + 1))
   done
+  if [ -x "$ROOT/usr/bin/campus-monitor" ] && [ -x "$ROOT/usr/bin/campus-autoreboot" ]; then
+    "$ROOT/usr/bin/campus-autoreboot" install >/dev/null || { recover; fail '维护任务安装失败，已回滚'; }
+  fi
   if ! printf '%s\n' "$latest" > "$VERSION_FILE.tmp" 2>/dev/null || ! mv "$VERSION_FILE.tmp" "$VERSION_FILE" 2>/dev/null; then
     rm -f "$VERSION_FILE.tmp" 2>/dev/null || true
     recover
     fail '写入版本号失败，已回滚'
-  fi
-  if [ -x "$ROOT/usr/bin/campus-monitor" ] && [ -x "$ROOT/usr/bin/campus-autoreboot" ]; then
-    "$ROOT/usr/bin/campus-autoreboot" install >/dev/null || { recover; fail '维护任务安装失败，已回滚'; }
   fi
   cp "$MANIFEST" "$STATE_DIR/installed.json" 2>/dev/null || true
   printf '%s %s\n' "$latest" "$(date '+%Y-%m-%d %H:%M:%S')" > "$STATE_DIR/last"
   notes=$(jsonfilter -i "$MANIFEST" -e '@.notes' 2>/dev/null | tr '\n\r' '  ')
   note "已更新 $cur -> ${latest}（${n} 个文件）"
   rm -rf "$STAGE" "$STATE_DIR/paths" "$STATE_DIR/targets" "$STATE_DIR/shas" "$STATE_DIR/modes"
+  rm -f "$TRANSACTION" "$INSTALLING"
   kv ok 1; kv updated 1; kv version "$latest"; kv previous "$cur"; kv files "$n"; kv notes "$(clean "$notes")"
 }
-
 do_rollback() {
   [ -d "$BACKUP" ] || fail '没有可回滚的备份'
   cur=$(current_version)
   old=$(tr -d ' \r\n' < "$BVER" 2>/dev/null || true)
   recover
-  rm -rf "$BACKUP" "$BVER" "$STATE_DIR/newfiles" "$STATE_DIR/backup.sha256"
+  rm -rf "$BACKUP" "$BVER" "$STATE_DIR/newfiles" "$STATE_DIR/backup.sha256" "$STAGE" "$STATE_DIR/paths" "$STATE_DIR/targets" "$STATE_DIR/shas" "$STATE_DIR/modes"
+  rm -f "$TRANSACTION" "$INSTALLING"
   printf '%s %s\n' "${old:-unknown}" "$(date '+%Y-%m-%d %H:%M:%S')" > "$STATE_DIR/last"
   note "已回滚 $cur -> ${old:-unknown}"
   kv ok 1; kv rolled_back 1; kv version "${old:-unknown}"; kv previous "$cur"

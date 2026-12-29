@@ -1,162 +1,29 @@
 {
-  "version": "1.1.2",
-  "tag": "v1.1.2",
-  "notes": "精简欢迎页，并说明如已设置管理密码请先输入；拓扑节点支持拖动、视觉反馈和复位，并说明 NAT 后设备不可见。",
-  "releasedAt": "2026-12-29T15:46:46Z",
+  "version": "1.1.3",
+  "tag": "v1.1.3",
+  "notes": "适用于 v1.1.0 的轻量更新：新版欢迎页、密码提示和拓扑拖拽复位；后续大包分段下载，超时后可重新检查并继续。",
+  "releasedAt": "2026-12-29T16:32:18Z",
   "files": [
-    {
-      "path": "files/etc/hotplug.d/iface/95-campus",
-      "target": "/etc/hotplug.d/iface/95-campus",
-      "mode": "755",
-      "size": 2208,
-      "sha256": "e06dd447eea84ec42e9c8abc0938651c7d21571b6cc7fd7e4df03aca97240274"
-    },
-    {
-      "path": "files/usr/bin/campus-apply",
-      "target": "/usr/bin/campus-apply",
-      "mode": "755",
-      "size": 6399,
-      "sha256": "f4b57a4aa422e97eca512965ef8e74e3054b4756e8687b971dd2d0d5f261ccb5"
-    },
-    {
-      "path": "files/usr/bin/campus-autoreboot",
-      "target": "/usr/bin/campus-autoreboot",
-      "mode": "755",
-      "size": 2312,
-      "sha256": "5a97d4bdb57ed9b05edb47f1b80f6163d28fd7d5b6f48c9e31997c55bff6cf04"
-    },
-    {
-      "path": "files/usr/bin/campus-clients",
-      "target": "/usr/bin/campus-clients",
-      "mode": "755",
-      "size": 855,
-      "sha256": "cfb8f12d74ba0e027f126fe6b58ba56d714b9fbda888818e20e2131996962178"
-    },
-    {
-      "path": "files/usr/bin/campus-monitor",
-      "target": "/usr/bin/campus-monitor",
-      "mode": "755",
-      "size": 3940,
-      "sha256": "897c792dae463f827e8897175ec0322168b7383484e821a0c99c712ed38b329f"
-    },
-    {
-      "path": "files/usr/bin/campus-repair",
-      "target": "/usr/bin/campus-repair",
-      "mode": "755",
-      "size": 1635,
-      "sha256": "f6774b34742c38df3ee4c3f6723f5fa054393f94fe956b3b3c55a3b494bb241c"
-    },
-    {
-      "path": "files/usr/bin/campus-reset",
-      "target": "/usr/bin/campus-reset",
-      "mode": "755",
-      "size": 10023,
-      "sha256": "8af3aecd33e5bde6b2fdb4f1c7ddb158b881ddb5d72b2fb11308258aa0cac1ea"
-    },
-    {
-      "path": "files/usr/bin/campus-setpass",
-      "target": "/usr/bin/campus-setpass",
-      "mode": "755",
-      "size": 392,
-      "sha256": "5c2f0fa7905ab11e8505f99be20a65263808c3c2a32994acffb21645dde756db"
-    },
-    {
-      "path": "files/usr/bin/campus-snapshots",
-      "target": "/usr/bin/campus-snapshots",
-      "mode": "755",
-      "size": 1130,
-      "sha256": "7bf12743520ed8f71ce81265404e3c85ce364e8b04cda45e88a4a372d82668b8"
-    },
     {
       "path": "files/usr/bin/campus-update",
       "target": "/usr/bin/campus-update",
       "mode": "755",
-      "size": 11849,
-      "sha256": "be95b782fb6b3a3d28f35ee7fb2caaefd7a5ce16fe10a03ca4295dd1f93b2762"
-    },
-    {
-      "path": "files/usr/bin/campus-uplink",
-      "target": "/usr/bin/campus-uplink",
-      "mode": "755",
-      "size": 4722,
-      "sha256": "36131e9a71fdde6283a505e47d8fa74a422be54b637cd17d14d9f9bee89ab132"
-    },
-    {
-      "path": "files/usr/bin/campus-usage",
-      "target": "/usr/bin/campus-usage",
-      "mode": "755",
-      "size": 4381,
-      "sha256": "a992917aca33058f37f8fc8bb3e6bfcf49e5d8bba27ce73143918808bf883687"
-    },
-    {
-      "path": "files/usr/bin/campus-webcheck",
-      "target": "/usr/bin/campus-webcheck",
-      "mode": "755",
-      "size": 579,
-      "sha256": "c73f62619e1ebcc83e611d742650c4b8e72a6dcfba9f71003d05bc976e1a5246"
-    },
-    {
-      "path": "files/usr/bin/campus-wizard",
-      "target": "/usr/bin/campus-wizard",
-      "mode": "755",
-      "size": 304,
-      "sha256": "6e4b9b5666f432a016ae9d69dbde8b46fef0c9bfecb14485adcfca6899b0d993"
-    },
-    {
-      "path": "files/usr/lib/lua/luci/view/campus/back.htm",
-      "target": "/usr/lib/lua/luci/view/campus/back.htm",
-      "mode": "644",
-      "size": 311,
-      "sha256": "1a483e46b9dc15e841a07770b1afee1d72e0acdfe45e3b19b465c9f7fb3b9c36"
-    },
-    {
-      "path": "files/usr/share/luci/menu.d/luci-app-campus.json",
-      "target": "/usr/share/luci/menu.d/luci-app-campus.json",
-      "mode": "644",
-      "size": 657,
-      "sha256": "7729aef2e428222c323e5253da068fd6ffe765b313116501c44f1925745e4bb8"
-    },
-    {
-      "path": "files/usr/share/rpcd/acl.d/luci-app-campus.json",
-      "target": "/usr/share/rpcd/acl.d/luci-app-campus.json",
-      "mode": "644",
-      "size": 2695,
-      "sha256": "77a042a60dcc32f610efcf804caf99f10094c1293a7c3bd7731845cf6d07ada8"
+      "size": 14972,
+      "sha256": "6d15e2562f55cdb86fcd7cc92713e4d9f7ef59d0350fbcf3d73ef5d2c6daaf65"
     },
     {
       "path": "files/www/campus/app.js",
       "target": "/www/campus/app.js",
       "mode": "644",
-      "size": 87002,
-      "sha256": "59d5282cf3baaf8d6c4598f063a526a31e226db465d2c54a9a9a86bc75167894"
-    },
-    {
-      "path": "files/www/campus/icon-192.png",
-      "target": "/www/campus/icon-192.png",
-      "mode": "644",
-      "size": 1556,
-      "sha256": "580ab3e3b40789b947bf6e20c427cfc98ecb4ac6207000c97d3eb0ef0f1d2c14"
-    },
-    {
-      "path": "files/www/campus/icon-512.png",
-      "target": "/www/campus/icon-512.png",
-      "mode": "644",
-      "size": 4453,
-      "sha256": "26041ad60df21e5635e711bd49a76baef3667a9f1fa4180cd05830289cf81430"
+      "size": 87489,
+      "sha256": "6b4ff8aed57de522ef095896801805d89669e598372b6feea300c2bef4b07d51"
     },
     {
       "path": "files/www/campus/index.html",
       "target": "/www/campus/index.html",
       "mode": "644",
       "size": 27303,
-      "sha256": "1d9a1e2fb8e387c297895d5ecb364cee2d5f1f41432bdec5ce2b0cf1596f3392"
-    },
-    {
-      "path": "files/www/campus/manifest.webmanifest",
-      "target": "/www/campus/manifest.webmanifest",
-      "mode": "644",
-      "size": 583,
-      "sha256": "445297c36f54ffdee08a56ab211775676cc35cacfc06d5d9b43b14b7c63d0334"
+      "sha256": "712269ca85318ed226fded56f63244e36248a6ad823b99195f2e5934aa0e4428"
     },
     {
       "path": "files/www/campus/style.css",
@@ -164,55 +31,6 @@
       "mode": "644",
       "size": 34824,
       "sha256": "14c94893183a7aa5fd91276c0a5535372a0aa1a221ee421d93ac601787442da8"
-    },
-    {
-      "path": "files/www/campus/usage.js",
-      "target": "/www/campus/usage.js",
-      "mode": "644",
-      "size": 7791,
-      "sha256": "503ebc255ea76bef584e93ee57248f245eb77239d104dda95358dea01b8decf6"
-    },
-    {
-      "path": "files/www/cgi-bin/campus-peer",
-      "target": "/www/cgi-bin/campus-peer",
-      "mode": "755",
-      "size": 268,
-      "sha256": "87eda1c74231e6eea986201e9c75af18691bf3b82d0ccab01afe6393f599c388"
-    },
-    {
-      "path": "files/www/index.html",
-      "target": "/www/index.html",
-      "mode": "644",
-      "size": 774,
-      "sha256": "9dd450f2e8c0c2c8d75b9b6c913d4fb2c99a50d7453e743f4e24023538fe15a6"
-    },
-    {
-      "path": "files/www/luci-static/resources/view/campus/campus.css",
-      "target": "/www/luci-static/resources/view/campus/campus.css",
-      "mode": "644",
-      "size": 3934,
-      "sha256": "98641f8a7718f11f5310326f7063f7a9a1e3f8ea93850f75918f975dfe5c2b8a"
-    },
-    {
-      "path": "files/www/luci-static/resources/view/campus/network.js",
-      "target": "/www/luci-static/resources/view/campus/network.js",
-      "mode": "644",
-      "size": 5474,
-      "sha256": "247c7a9a95c07454a99d8575604c83ecba39e6489fee5debad9dd680a5ddaee6"
-    },
-    {
-      "path": "files/www/luci-static/resources/view/campus/overview.js",
-      "target": "/www/luci-static/resources/view/campus/overview.js",
-      "mode": "644",
-      "size": 9704,
-      "sha256": "eb00594b888c449c2e35ffae274320e74cc9edd274e2848db519b4f895163ce3"
-    },
-    {
-      "path": "files/www/luci-static/resources/view/campus/security.js",
-      "target": "/www/luci-static/resources/view/campus/security.js",
-      "mode": "644",
-      "size": 5365,
-      "sha256": "fdc30d6def67a7620ba8a9d9aad3756b94b93a9566effc71ae907a8e261c6636"
     }
   ]
 }

@@ -1193,17 +1193,25 @@ async function applyUpdate(){
     upMsg((install?'安装并回读':'下载并校验')+' · '+state.step+' / '+state.total);
   },1000);
   try{
-    const r=await rpc('file','exec',{command:'/usr/bin/campus-update',params:['apply']},1800000);
-    const d=parseKV(out(r));
-    if(!r||r.code!==0||d.ok!=='1') throw new Error(d.error||out(r)||'更新失败');
+    let d={};
+    for(;;){
+      const r=await rpc('file','exec',{command:'/usr/bin/campus-update',params:['apply']},1800000);
+      d=parseKV(out(r));
+      if(!r||r.code!==0||d.ok!=='1') throw new Error(d.error||out(r)||'更新失败');
+      if(d.pending!=='1') break;
+      const total=Number(d.total)||1, step=Number(d.step)||0;
+      bar.max=2*total; bar.value=d.phase==='download'?step:0;
+      upMsg(d.phase==='prepare'?'正在准备分段更新…':`下载并校验 · ${step} / ${total}`);
+    }
     $('upTitle').textContent='更新完成';
     if(d.updated==='0'){ upMsg('已是最新版本 v'+(d.version||upLatest)+'。','ok'); return; }
     $('updateBadge').textContent='v'+(d.version||upLatest);
     upMsg('已更新到 v'+(d.version||upLatest)+'，正在刷新页面…','ok');
     setTimeout(()=>location.reload(),1500);
   }catch(e){
-    $('upTitle').textContent=isConnectionLost(e)?'更新结果待确认':'未完成更新';
-    upMsg(isConnectionLost(e)?'连接中断，安装结果待确认。重新登录后核对版本，请勿立即重试。':'更新失败：'+e.message,'bad');
+    const timeout=String(e.message||e)==='ubus:7';
+    $('upTitle').textContent=isConnectionLost(e)?'更新结果待确认':timeout?'更新暂时中断':'未完成更新';
+    upMsg(isConnectionLost(e)?'连接中断，安装结果待确认。重新登录后核对版本，请勿立即重试。':timeout?'单次更新调用超时。请重新检查版本后再继续，分段更新会保留已校验文件。':'更新失败：'+e.message,'bad');
   }finally{
     clearInterval(progress);bar.classList.add('hidden');$('upCancel').disabled=false;
     upBusy=false; upLatest=''; $('upClose').disabled=false; $('upApply').textContent='安装更新';
