@@ -1,8 +1,8 @@
 {
-  "version": "1.1.1",
-  "tag": "v1.1.1",
-  "notes": "新版欢迎页：会眨眼的小路由器、柔和点阵和弹性反馈。更新后退出登录即可查看。适用于 v1.1.0，v1.0.2 及更早版本需先手动升级到 v1.1.0。",
-  "releasedAt": "2026-12-29T15:30:20Z",
+  "version": "1.1.2",
+  "tag": "v1.1.2",
+  "notes": "精简欢迎页，并说明如已设置管理密码请先输入；拓扑节点支持拖动、视觉反馈和复位，并说明 NAT 后设备不可见。",
+  "releasedAt": "2026-12-29T15:46:46Z",
   "files": [
     {
       "path": "files/etc/hotplug.d/iface/95-campus",
@@ -127,8 +127,8 @@
       "path": "files/www/campus/app.js",
       "target": "/www/campus/app.js",
       "mode": "644",
-      "size": 85196,
-      "sha256": "a8a07d9d6c1b2787a1a3c0cb79ca84951c8f22fae232f87bc7605aff5f25bfe1"
+      "size": 87002,
+      "sha256": "59d5282cf3baaf8d6c4598f063a526a31e226db465d2c54a9a9a86bc75167894"
     },
     {
       "path": "files/www/campus/icon-192.png",
@@ -148,8 +148,8 @@
       "path": "files/www/campus/index.html",
       "target": "/www/campus/index.html",
       "mode": "644",
-      "size": 27354,
-      "sha256": "582426e47cd632a203049223294e00bf2d11e7b34a6bf23688114f5d11519fbd"
+      "size": 27303,
+      "sha256": "1d9a1e2fb8e387c297895d5ecb364cee2d5f1f41432bdec5ce2b0cf1596f3392"
     },
     {
       "path": "files/www/campus/manifest.webmanifest",
@@ -162,8 +162,8 @@
       "path": "files/www/campus/style.css",
       "target": "/www/campus/style.css",
       "mode": "644",
-      "size": 35558,
-      "sha256": "1ecbca45c29d06b838f6935aae475ab04d494caf66e3b74d54174fa208e3e583"
+      "size": 34824,
+      "sha256": "14c94893183a7aa5fd91276c0a5535372a0aa1a221ee421d93ac601787442da8"
     },
     {
       "path": "files/www/campus/usage.js",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1d1f20">
 <meta name="color-scheme" content="dark"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="校园网">
-<title>校园网路由器</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1014'/%3E%3Ctext x='8' y='12' font-size='11' text-anchor='middle' fill='%23e8e8e8' font-family='monospace'%3ER%3C/text%3E%3C/svg%3E"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=1.1.1">
+<title>校园网路由器</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1014'/%3E%3Ctext x='8' y='12' font-size='11' text-anchor='middle' fill='%23e8e8e8' font-family='monospace'%3ER%3C/text%3E%3C/svg%3E"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=1.1.2">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -36,12 +36,9 @@
 <div id="login" class="screen center">
   <form id="loginForm" class="login-box">
     <div class="login-head">
-      <div class="welcome-router" aria-hidden="true">
-        <svg class="icon" viewBox="0 0 32 32"><path d="M3 10Q16 -1 29 10"/><path d="M8 16Q16 9 24 16"/><circle cx="16" cy="22" r="2.5" fill="currentColor" stroke="none"/></svg>
-        <b></b><span class="router-face"><i></i></span>
-      </div>
+      <p class="welcome-brand">R3G</p>
       <h1>欢迎回来</h1>
-      <p>R3G 校园网控制中心</p>
+      <p class="welcome-copy">如已设置管理密码，请输入后进入控制中心</p>
     </div>
     <label class="field" for="pw">管理密码</label>
     <input id="pw" type="password" placeholder="未设置密码可直接进入" autocomplete="current-password">
@@ -117,11 +114,11 @@
 </main>
 
 <main id="page-topology" class="hidden">
-  <div class="page-head"><h1>网络拓扑</h1><p id="mapCount">正在读取…</p></div>
+  <div class="page-head map-head"><h1>网络拓扑</h1><p id="mapCount">正在读取…</p><p class="map-hint">仅显示路由器可识别的 Wi-Fi 与 LAN 设备；NAT 后的设备不可见。拖动节点可调整布局。</p></div>
   <div id="mapWindow"><div id="mapScene"></div></div>
   <div class="map-footer">
     <div class="legend"><span>无线</span><span>有线</span></div>
-    <div class="zoom glass"><button type="button" id="zoomOut" aria-label="缩小" title="缩小"><svg class="icon" aria-hidden="true"><use href="#ic-minus"/></svg></button><button type="button" id="zoomIn" aria-label="放大" title="放大"><svg class="icon" aria-hidden="true"><use href="#ic-plus"/></svg></button><button type="button" id="fitMap" aria-label="居中显示" title="居中显示"><svg class="icon" aria-hidden="true"><use href="#ic-fit"/></svg></button></div>
+    <div class="zoom glass"><button type="button" id="zoomOut" aria-label="缩小" title="缩小"><svg class="icon" aria-hidden="true"><use href="#ic-minus"/></svg></button><button type="button" id="zoomIn" aria-label="放大" title="放大"><svg class="icon" aria-hidden="true"><use href="#ic-plus"/></svg></button><button type="button" id="fitMap" aria-label="恢复默认布局" title="恢复默认布局"><svg class="icon" aria-hidden="true"><use href="#ic-fit"/></svg></button></div>
   </div>
 </main>
 
@@ -265,6 +262,6 @@
     <p class="err" role="status" id="clientError"></p><button id="clientSave" type="submit" class="primary">保存到路由器</button>
   </form>
 </dialog>
-<script src="usage.js?v=1.1.1"></script>
-<script src="app.js?v=1.1.1"></script>
+<script src="usage.js?v=1.1.2"></script>
+<script src="app.js?v=1.1.2"></script>
 </body></html>

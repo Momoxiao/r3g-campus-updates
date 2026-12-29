@@ -649,7 +649,8 @@ $('homeDevices').onclick=e=>{
 };
 
 /* 拓扑的路径和节点使用同一坐标系。设备较多时按圈扩展，可拖动和缩放。 */
-let mapScale=1, mapX=0, mapY=0, mapDrag=null, mapKey='';
+let mapScale=1, mapX=0, mapY=0, mapDrag=null, mapNodeDrag=null, mapIgnoreClick=false, mapKey='';
+const mapNodePositions=new Map();
 function placeMap(){
   const scene=$('mapScene');
   const limitX=scene.clientWidth*mapScale/2, limitY=scene.clientHeight*mapScale/2;
@@ -664,6 +665,7 @@ function nodeInfo(d){
   return linkLabel(d)+(Number.isFinite(d.signal)?` · ${d.signal} dBm`:'');
 }
 function linkStrength(d){return d.signal?Math.min(.9,Math.max(.22,(d.signal+95)/65)):.72;}
+function mapCurve(cx,cy,x,y){return `M${cx} ${cy} Q${(cx+x)/2+(y-cy)*.16} ${(cy+y)/2-(x-cx)*.16} ${x} ${y}`;}
 function renderMap(){
   const view=$('mapWindow'), scene=$('mapScene'), w=view.clientWidth,h=view.clientHeight;
   if(!w||!h) return;
@@ -689,9 +691,10 @@ function renderMap(){
     const spread=v=>compact?Math.sign(v)*Math.pow(Math.abs(v),.7):v;
     const x=cx+spread(Math.cos(angle))*(cx-(compact?55:68))*(ring+1)/rings;
     const y=cy+spread(Math.sin(angle))*(cy-76)*(ring+1)/rings;
-    const curve=`M${cx} ${cy} Q${(cx+x)/2+(y-cy)*.16} ${(cy+y)/2-(x-cx)*.16} ${x} ${y}`;
-    paths+=`<g class="${d.wifi?'wireless':'wired'}"><path d="${curve}" style="opacity:${linkStrength(d)}"/><path class="packet" data-stream="${escapeHtml(d.mac)}" pathLength="100" d="${curve}" style="animation-delay:-${i*.47}s"/></g>`;
-    nodes+=`<button class="node" type="button" style="left:${x}px;top:${y}px;--delay:${Math.min(i,8)*40}ms" data-client="${escapeHtml(d.mac)}">
+    const pos=mapNodePositions.get(d.mac), nx=pos?.x??x, ny=pos?.y??y;
+    const curve=mapCurve(cx,cy,nx,ny);
+    paths+=`<g class="${d.wifi?'wireless':'wired'}" data-link-mac="${escapeHtml(d.mac)}"><path d="${curve}" style="opacity:${linkStrength(d)}"/><path class="packet" data-stream="${escapeHtml(d.mac)}" pathLength="100" d="${curve}" style="animation-delay:-${i*.47}s"/></g>`;
+    nodes+=`<button class="node" type="button" style="left:${nx}px;top:${ny}px;--delay:${Math.min(i,8)*40}ms" data-client="${escapeHtml(d.mac)}">
       <i>${deviceIcon(d)}</i><b>${peerIp&&peerIp===d.ip?'本机 · ':''}${escapeHtml(d.name)}</b><small>${escapeHtml(nodeInfo(d))}</small></button>`;
   });
   scene.innerHTML=`<svg width="100%" height="100%" aria-hidden="true">${paths}<path class="wan-line" d="M${cx} ${cy}v-${compact?98:128}"/></svg>
@@ -702,14 +705,37 @@ function renderMap(){
 }
 $('zoomOut').onclick=()=>{ mapScale=Math.max(.4,mapScale/1.2); placeMap(); };
 $('zoomIn').onclick=()=>{ mapScale=Math.min(2,mapScale*1.2); placeMap(); };
-$('fitMap').onclick=fitMap;
+$('fitMap').onclick=()=>{ mapNodePositions.clear();mapKey='';renderMap();fitMap(); }; 
 function fitMap(){
   mapScale=Math.min(1,$('mapWindow').clientWidth/$('mapScene').clientWidth,$('mapWindow').clientHeight/$('mapScene').clientHeight);
   mapX=mapY=0; placeMap();
 }
 $('mapScene').onclick=e=>{
   const node=e.target.closest('button');
-  if(node) node.dataset.client?openClient(node.dataset.client):switchTab('home');
+  if(!node) return;
+  if(mapIgnoreClick){mapIgnoreClick=false;return;}
+  node.dataset.client?openClient(node.dataset.client):switchTab('home');
+};
+$('mapScene').onpointerdown=e=>{
+  const node=e.target.closest('.node[data-client]');
+  if(!node||!e.isPrimary||e.button!==0) return;
+  mapNodeDrag={node,mac:node.dataset.client,x:e.clientX,y:e.clientY,left:parseFloat(node.style.left),top:parseFloat(node.style.top),moved:false};
+  node.setPointerCapture(e.pointerId);
+};
+$('mapScene').onpointermove=e=>{
+  const d=mapNodeDrag;if(!d||!e.isPrimary) return;
+  const dx=(e.clientX-d.x)/mapScale,dy=(e.clientY-d.y)/mapScale;
+  if(!d.moved&&Math.hypot(dx,dy)<5) return;
+  d.moved=true;d.node.classList.add('is-dragging');
+  const x=d.left+dx,y=d.top+dy;d.node.style.left=x+'px';d.node.style.top=y+'px';mapNodePositions.set(d.mac,{x,y});
+  const group=[...$('mapScene').querySelectorAll('[data-link-mac]')].find(el=>el.dataset.linkMac===d.mac);
+  if(group){group.classList.add('node-moving');const cx=$('mapScene').clientWidth/2,cy=$('mapScene').clientHeight/2,path=mapCurve(cx,cy,x,y);group.querySelectorAll('path').forEach(el=>el.setAttribute('d',path));}
+};
+$('mapScene').onpointerup=$('mapScene').onpointercancel=e=>{
+  const d=mapNodeDrag;if(!d)return;mapNodeDrag=null;
+  d.node.classList.remove('is-dragging');
+  const group=[...$('mapScene').querySelectorAll('[data-link-mac]')].find(el=>el.dataset.linkMac===d.mac);group?.classList.remove('node-moving');
+  if(d.moved){mapIgnoreClick=true;d.node.classList.add('was-dragged');setTimeout(()=>d.node.classList.remove('was-dragged'),360);}
 };
 $('mapWindow').onpointerdown=e=>{
   if(e.button!==0||e.target.closest('button')||!e.isPrimary) return;

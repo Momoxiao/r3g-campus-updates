@@ -54,25 +54,10 @@ button:enabled:active,.primary:enabled:active,.ghost:enabled:active{transform:sc
 #login{overflow:hidden;background:radial-gradient(ellipse 550px 430px at 50% 40%,#498aff15,transparent)}
 #login::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,var(--dots) 1px,transparent 1.5px) center / 20px 20px;mask-image:radial-gradient(ellipse 600px 450px,#000 22%,transparent 100%)}
 .login-box{position:relative;width:min(400px,100%);min-width:0;padding:30px 34px 34px;border-radius:32px;background:radial-gradient(ellipse 75% 48% at 50% 0,#589bff1a,transparent),var(--panel);border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px var(--line);animation:enter .55s var(--spring)}
-.login-head{text-align:center;margin-bottom:28px}
-.login-head h1{font-size:27px;letter-spacing:.02em}
-.login-head p{font-size:14px;color:var(--muted);margin-top:6px}
-.hub{display:grid;place-items:center;background:#2969ed!important;color:white!important;border-radius:16px;box-shadow:inset 0 1px 1px #ffffff38,0 5px 16px #1650b627}
-/* 欢迎页的小路由器只作装饰，不代表在线状态。 */
-.welcome-router{position:relative;width:96px;height:96px;margin:0 auto 18px;transition:transform .55s var(--spring)}
-.welcome-router::before,.welcome-router::after{content:'';position:absolute;left:0;right:0;bottom:0;height:25px;border-radius:50%;border:1px solid #659eff42;transform:scale(1.6)}
-.welcome-router::after{transform:scale(2.25);opacity:.45}
-.router-face{display:flex;align-items:center;justify-content:center;gap:9px;position:absolute;z-index:1;inset:40px 0 11px;border-radius:17px;background:linear-gradient(#73b8ff,#367df7 24%,#2357db);box-shadow:inset 0 2px 2px #ffffff75,inset 0 -4px 4px #002b9c4d,0 8px 12px #082b8055}
-.router-face::before,.router-face::after{content:'';width:6px;height:11px;background:white;border-radius:6px;animation:blink 5.4s ease-in-out infinite}
-.router-face i{width:12px;height:7px;margin-top:6px;border:3px solid white;border-top:none;border-radius:0 0 12px 12px}
-.welcome-router b::before,.welcome-router b::after{content:'';position:absolute;bottom:44px;left:9px;width:8px;height:33px;background:linear-gradient(90deg,#2b64da,#77b9ff 60%,#4289ed);border-radius:6px;transform:rotate(-9deg)}
-.welcome-router b::after{left:auto;right:9px;transform:rotate(9deg)}
-.welcome-router .icon{width:34px;height:34px;margin:auto;color:var(--blue);stroke-width:2.4}
-.welcome-router .icon path{animation:signal 3s ease-in-out infinite}
-.welcome-router .icon path+path{animation-delay:-.3s}
-.login-box:focus-within .welcome-router{transform:translateY(-4px) scale(1.055)}
-@keyframes blink{0%,45%,50%,100%{transform:scaleY(1)}47.5%{transform:scaleY(.12)}}
-@keyframes signal{0%,100%{opacity:.35}40%,65%{opacity:1}}
+.login-head{text-align:center;margin-bottom:26px}
+.login-head .welcome-brand{width:max-content;margin:0 auto 11px;padding:5px 12px;border:1px solid var(--line2);border-radius:999px;color:var(--blue);font:650 12px/1.4 var(--mono);letter-spacing:.08em;background:color-mix(in srgb,var(--blue) 8%,var(--panel))}
+.login-head h1{font-size:28px;letter-spacing:.015em}
+.login-head .welcome-copy{font-size:14px;color:var(--muted);margin-top:6px}
 .login-box input{background-color:var(--inset);border-color:var(--line2)}
 .login-box input::placeholder{color:var(--muted);font-size:14px}
 .login-box .primary{width:100%;margin-top:18px;min-height:50px;font-size:15px;border-radius:15px;box-shadow:inset 0 1px #ffffff30,0 5px 14px #1559cf26}
@@ -282,6 +267,9 @@ select{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 .dragging #mapScene{transition:none}#mapWindow.dragging{cursor:grabbing}
 #mapScene>svg{display:block;fill:none;stroke-width:2;stroke:var(--teal)}
 #mapScene .wired{stroke:var(--blue)}
+#mapScene [data-link-mac]{transition:opacity .2s}
+#mapScene [data-link-mac].node-moving{opacity:1!important}
+#mapScene [data-link-mac].node-moving path{stroke-width:3;filter:drop-shadow(0 0 5px currentColor)}
 #mapScene path:first-child{opacity:.6}
 .packet{stroke-dasharray:1 2 .3 2 .2 94.5;stroke-width:6;stroke-linecap:round;animation:packets 3.3s linear infinite}
 @keyframes packets{to{stroke-dashoffset:-100}}
@@ -290,10 +278,17 @@ select{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 .node i{box-shadow:var(--shadow);margin-bottom:8px}
 .node b,.node small{background:var(--bg);border-radius:5px;padding-inline:3px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 5px var(--bg)}
 .node b{font-size:16px;font-weight:600}.node small{color:var(--muted);font-size:13px}
+.node[data-client]{cursor:grab;touch-action:none;transition:filter .22s,scale .22s var(--spring);transform-origin:center}
+.node[data-client].is-dragging{z-index:5;cursor:grabbing;scale:1.1;filter:drop-shadow(0 10px 12px #0007);animation:none!important}
+.node[data-client].is-dragging i{box-shadow:0 0 0 5px color-mix(in srgb,var(--blue) 25%,transparent),0 16px 25px #0005}
+.node[data-client].was-dragged{animation:nodeDrop .32s var(--spring)}
+@keyframes nodeDrop{0%{scale:1.12}65%{scale:.96}100%{scale:1}}
 .node.center-node{--box:90px;left:50%;top:50%}
 .node:enabled:active{transform:translate(-50%,calc(var(--box) / -2)) scale(.96)}
 .map-footer,.legend,.legend span{display:flex;align-items:center;gap:20px}
 .map-footer{justify-content:space-between}
+.map-head{flex-wrap:wrap;column-gap:14px;row-gap:2px}
+.map-head .map-hint{flex-basis:100%;font-size:12px;color:var(--dim);line-height:1.45;margin:0 0 2px 2px}
 .legend span{font-size:14px;color:var(--muted);gap:10px}
 .legend span::before{content:'';width:30px;height:2px;background:var(--teal)}
 .legend span+span::before{background:var(--blue)}
