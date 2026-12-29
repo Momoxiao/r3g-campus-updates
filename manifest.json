@@ -1,0 +1,169 @@
+{
+  "version": "1.0.0",
+  "tag": "v1.0.0",
+  "notes": "首次发布：控制中心、设备脚本与 LuCI 页面",
+  "releasedAt": "2026-12-29T09:55:20Z",
+  "files": [
+    {
+      "path": "files/etc/hotplug.d/iface/95-campus",
+      "target": "/etc/hotplug.d/iface/95-campus",
+      "mode": "755",
+      "size": 1168,
+      "sha256": "931f601a55454a702f8ddcbcf142974695cc8ad549caf3de0b9b49e4d8e0c16d"
+    },
+    {
+      "path": "files/usr/bin/campus-apply",
+      "target": "/usr/bin/campus-apply",
+      "mode": "755",
+      "size": 4442,
+      "sha256": "9ff5ad3c03c78afe23692dcdd5d44c13fd3b13fc7b68253338b1effc1da935e3"
+    },
+    {
+      "path": "files/usr/bin/campus-autoreboot",
+      "target": "/usr/bin/campus-autoreboot",
+      "mode": "755",
+      "size": 867,
+      "sha256": "870a28a4f0c7f35dcc210f0c60055baea41d8b493b0fd6472c0dc9ed1b0c21ad"
+    },
+    {
+      "path": "files/usr/bin/campus-repair",
+      "target": "/usr/bin/campus-repair",
+      "mode": "755",
+      "size": 1511,
+      "sha256": "2937f4f4fa06f239b75dc010491e8d76e2f856131ae623983e948dea4840ab06"
+    },
+    {
+      "path": "files/usr/bin/campus-reset",
+      "target": "/usr/bin/campus-reset",
+      "mode": "755",
+      "size": 9923,
+      "sha256": "ca98e0a37c0f0ceb01b26bfb8967220b806a0333a8ec8e52a4e6b535a3bb95a5"
+    },
+    {
+      "path": "files/usr/bin/campus-setpass",
+      "target": "/usr/bin/campus-setpass",
+      "mode": "755",
+      "size": 392,
+      "sha256": "5c2f0fa7905ab11e8505f99be20a65263808c3c2a32994acffb21645dde756db"
+    },
+    {
+      "path": "files/usr/bin/campus-update",
+      "target": "/usr/bin/campus-update",
+      "mode": "755",
+      "size": 10013,
+      "sha256": "b8e1fb993861dbddc6b171979e407739619cb73ad2cf6e58dedf0039d7db0818"
+    },
+    {
+      "path": "files/usr/bin/campus-uplink",
+      "target": "/usr/bin/campus-uplink",
+      "mode": "755",
+      "size": 4471,
+      "sha256": "565b9ba1dee8adc9c510e15ae5b625ac005ff8957eb3f26f122d0dc424a09e1e"
+    },
+    {
+      "path": "files/usr/bin/campus-wizard",
+      "target": "/usr/bin/campus-wizard",
+      "mode": "755",
+      "size": 304,
+      "sha256": "6e4b9b5666f432a016ae9d69dbde8b46fef0c9bfecb14485adcfca6899b0d993"
+    },
+    {
+      "path": "files/usr/lib/lua/luci/view/campus/back.htm",
+      "target": "/usr/lib/lua/luci/view/campus/back.htm",
+      "mode": "644",
+      "size": 311,
+      "sha256": "1a483e46b9dc15e841a07770b1afee1d72e0acdfe45e3b19b465c9f7fb3b9c36"
+    },
+    {
+      "path": "files/usr/share/luci/menu.d/luci-app-campus.json",
+      "target": "/usr/share/luci/menu.d/luci-app-campus.json",
+      "mode": "644",
+      "size": 657,
+      "sha256": "7729aef2e428222c323e5253da068fd6ffe765b313116501c44f1925745e4bb8"
+    },
+    {
+      "path": "files/usr/share/rpcd/acl.d/luci-app-campus.json",
+      "target": "/usr/share/rpcd/acl.d/luci-app-campus.json",
+      "mode": "644",
+      "size": 2228,
+      "sha256": "efbb945369212f83b4b3f3875030d7051bfd83ae4c55034a71232e5824183bad"
+    },
+    {
+      "path": "files/www/campus/app.js",
+      "target": "/www/campus/app.js",
+      "mode": "644",
+      "size": 57897,
+      "sha256": "0f76a4e3371a43aa8ee6f2b8d00955460c024abd4dd4332e270bd90a26ed0b67"
+    },
+    {
+      "path": "files/www/campus/icon-192.png",
+      "target": "/www/campus/icon-192.png",
+      "mode": "644",
+      "size": 1556,
+      "sha256": "580ab3e3b40789b947bf6e20c427cfc98ecb4ac6207000c97d3eb0ef0f1d2c14"
+    },
+    {
+      "path": "files/www/campus/icon-512.png",
+      "target": "/www/campus/icon-512.png",
+      "mode": "644",
+      "size": 4453,
+      "sha256": "26041ad60df21e5635e711bd49a76baef3667a9f1fa4180cd05830289cf81430"
+    },
+    {
+      "path": "files/www/campus/index.html",
+      "target": "/www/campus/index.html",
+      "mode": "644",
+      "size": 17653,
+      "sha256": "3fcb6b9c48b98db98d3387b6aa620aeaadf3608ae7f50cc07ceefcfdfa8d0bc9"
+    },
+    {
+      "path": "files/www/campus/manifest.webmanifest",
+      "target": "/www/campus/manifest.webmanifest",
+      "mode": "644",
+      "size": 583,
+      "sha256": "f6e1e69b64334902788ac0dff2916461d30a4ebf6746802adb2ab58ecbfedf87"
+    },
+    {
+      "path": "files/www/campus/style.css",
+      "target": "/www/campus/style.css",
+      "mode": "644",
+      "size": 17391,
+      "sha256": "8e3cb44b3caa79a163dcf0f7a36527e1abad07917966bb12436a6023fad6d11b"
+    },
+    {
+      "path": "files/www/index.html",
+      "target": "/www/index.html",
+      "mode": "644",
+      "size": 774,
+      "sha256": "9dd450f2e8c0c2c8d75b9b6c913d4fb2c99a50d7453e743f4e24023538fe15a6"
+    },
+    {
+      "path": "files/www/luci-static/resources/view/campus/campus.css",
+      "target": "/www/luci-static/resources/view/campus/campus.css",
+      "mode": "644",
+      "size": 3934,
+      "sha256": "98641f8a7718f11f5310326f7063f7a9a1e3f8ea93850f75918f975dfe5c2b8a"
+    },
+    {
+      "path": "files/www/luci-static/resources/view/campus/network.js",
+      "target": "/www/luci-static/resources/view/campus/network.js",
+      "mode": "644",
+      "size": 5474,
+      "sha256": "247c7a9a95c07454a99d8575604c83ecba39e6489fee5debad9dd680a5ddaee6"
+    },
+    {
+      "path": "files/www/luci-static/resources/view/campus/overview.js",
+      "target": "/www/luci-static/resources/view/campus/overview.js",
+      "mode": "644",
+      "size": 9231,
+      "sha256": "9aaaed842719d90ae05e948c4081bafbe31c20956f11b91c20cfd383e24bc8c4"
+    },
+    {
+      "path": "files/www/luci-static/resources/view/campus/security.js",
+      "target": "/www/luci-static/resources/view/campus/security.js",
+      "mode": "644",
+      "size": 5365,
+      "sha256": "fdc30d6def67a7620ba8a9d9aad3756b94b93a9566effc71ae907a8e261c6636"
+    }
+  ]
+}

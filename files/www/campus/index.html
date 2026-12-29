@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b1014">
+<meta name="color-scheme" content="dark"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="校园网">
+<title>校园网路由器</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1014'/%3E%3Ctext x='8' y='12' font-size='11' text-anchor='middle' fill='%23e8e8e8' font-family='monospace'%3ER%3C/text%3E%3C/svg%3E"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=1.0.0">
+</head>
+<body>
+<div id="login" class="screen center">
+  <form id="loginForm" class="login-box">
+    <div class="login-head">
+      <div><span class="brand"><b aria-hidden="true">&gt;_</b> R3G</span><h1>校园网路由器</h1></div>
+      <pre id="sphere" class="sphere" aria-hidden="true"></pre>
+    </div>
+    <label class="field" for="pw">管理密码</label>
+    <input id="pw" type="password" placeholder="初始为空可直接进入；设置后请输入管理密码" autocomplete="current-password">
+    <button id="loginBtn" class="primary" type="submit">进入控制中心</button>
+    <p id="loginErr" class="err" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" class="screen hidden"><div class="shell">
+<header class="top">
+  <span class="brand"><b aria-hidden="true">&gt;_</b> R3G <span>校园网</span></span>
+  <nav class="tabs" aria-label="主导航">
+    <button data-tab="home" class="tab active" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>首页</button>
+    <button data-tab="devices" class="tab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 16H2V4h16v3M7 16v4m-3 0h7M14 10h8v11h-8z"/></svg>设备</button>
+    <button data-tab="settings" class="tab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4M7 4.5h5v5H7zM12 14.5h5v5h-5z"/></svg>设置</button>
+    <button data-tab="log" class="tab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM7 9l3 3-3 3m6 0h4"/></svg>日志</button>
+  </nav>
+  <div class="top-right"><span id="pill" class="pill">正在连接</span><button id="logoutBtn" class="top-action" type="button">退出</button></div>
+</header>
+
+<main id="page-home">
+  <section class="hero">
+    <div class="hero-main">
+      <h1 id="h-status" class="st-warn" aria-live="polite">正在检查…</h1>
+      <p id="h-desc">正在读取路由器状态，请稍候。</p>
+      <p class="auth-line hidden" id="authLine">校园网认证 <b id="a-auth" class="val">读取中</b></p>
+    </div>
+    <div id="globe" aria-hidden="true"></div>
+    <div class="hero-actions">
+      <button id="diagBtn" class="primary" type="button">网络诊断</button>
+      <button id="repairBtn" class="ghost" type="button">自动修复</button>
+      <button id="reconnectBtn" class="ghost" type="button">重新连接</button>
+    </div>
+  </section>
+  <section id="diagBox" class="diag hidden" aria-live="polite"></section>
+
+  <section class="health" aria-label="网络链路">
+    <button type="button" class="section-toggle" id="healthToggle" aria-expanded="false" aria-controls="healthChecks">网络链路<span>详情</span></button>
+    <div id="healthChecks"><p class="health-loading">正在读取链路状态…</p></div>
+  </section>
+
+  <section class="answers" aria-label="实时网络数据">
+    <div><span><i aria-hidden="true">↓</i> 下载速率</span><b id="a-down">—</b><pre id="spark" class="spark" aria-hidden="true"></pre></div>
+    <div><span><i aria-hidden="true">↑</i> 上传速率</span><b id="a-up">—</b></div>
+    <button type="button" id="deviceLink"><span>在线设备</span><b id="a-devices">—</b></button>
+    <button type="button" id="wifiLink"><span>Wi-Fi 名称</span><b id="a-wifi">—</b></button>
+  </section>
+
+  <section class="foot">
+    <details open id="routerInfo"><summary class="section-toggle">路由器信息</summary><div class="info">
+      <div class="row"><span>型号</span><b id="i-model">—</b></div>
+      <div class="row"><span>已运行</span><b id="i-uptime">—</b></div>
+      <div class="row"><span>系统版本</span><b id="i-version">—</b></div>
+      <div class="row"><span>内存占用</span><b id="i-mem">—</b></div>
+      <div class="row"><span>运行负载</span><b id="i-load">—</b></div>
+    </div></details>
+    <div class="foot-foot"><p class="hint" id="h-updated">正在同步</p><button id="refreshBtn" class="link-inline" type="button">重新检查</button></div>
+  </section>
+</main>
+
+<main id="page-devices" class="hidden">
+  <div class="page-head"><h1>连接的设备</h1><p id="d-count">正在读取…</p></div>
+  <ul id="deviceList" class="devices"></ul>
+  <p class="hint">只显示正在使用网络的设备。看不到某台设备时，确认它已连上 Wi-Fi 再刷新。</p>
+</main>
+
+<main id="page-log" class="hidden">
+  <div class="page-head"><h1>状态日志</h1><p>认证服务记录和后台操作记录。日志保存在路由器内存中，重启后会清空。</p></div>
+  <div class="log-actions"><button id="logRefreshBtn" class="ghost" type="button">刷新日志</button><span class="hint" id="logUpdated"></span></div>
+  <section class="log-block"><h2>校园网认证</h2><pre id="authLog" class="log-text">正在读取…</pre></section>
+  <section class="log-block"><h2>后台操作</h2><pre id="opLog" class="log-text">正在读取…</pre></section>
+</main>
+
+<main id="page-settings" class="hidden">
+  <div class="page-head"><h1>设置</h1><p>切换页面会保留修改。保存后网络可能短暂断开。</p></div>
+  <form id="settingsForm"><fieldset id="settingsFields" disabled>
+    <section class="group"><h2>Wi-Fi</h2>
+      <label class="switch-row"><span>开启 Wi-Fi<small>关闭后，所有手机和电脑都会断开无线网络。</small></span><input id="f-wifi" type="checkbox"></label>
+      <label class="switch-row"><span>同时开启 5 GHz 频段<small>5 GHz 速度更快，但穿墙能力弱；只支持 2.4 GHz 的旧设备不受影响。</small></span><input id="f-band5" type="checkbox"></label>
+      <div class="field"><label for="f-ssid">Wi-Fi 名称</label><span class="help-tip" id="help-f-ssid" tabindex="0" role="note" aria-label="帮助：手机搜索无线网络时看到的名字，建议用容易辨认的名称。" data-tip="手机搜索无线网络时看到的名字，建议用容易辨认的名称。">?</span></div>
+      <input id="f-ssid" type="text" maxlength="32" required autocomplete="off" aria-describedby="help-f-ssid">
+      <div class="field"><label for="f-wkey">Wi-Fi 密码</label><span class="help-tip" id="help-f-wkey" tabindex="0" role="note" aria-label="帮助：至少 8 位，建议字母和数字混合。修改后，已连接的设备需要重新输入新密码。" data-tip="至少 8 位，建议字母和数字混合。修改后，已连接的设备需要重新输入新密码。">?</span></div>
+      <input id="f-wkey" type="password" minlength="8" maxlength="63" required autocomplete="new-password" aria-describedby="help-f-wkey">
+      <p class="hint left">至少 8 位。修改后，手机和电脑需要重新连接一次。</p>
+    </section>
+    <section class="group"><h2>校园 Wi-Fi 上游</h2>
+      <p class="hint left">路由器会先连接学校 Wi-Fi，再自动进行深澜认证。学校的 HQXY-LG 是开放网络，不需要填写 Wi-Fi 密码。</p>
+      <div class="field"><label for="f-uplink-mode">上网方式</label></div>
+      <select id="f-uplink-mode"><option value="wifi">无线连接校园 Wi-Fi</option><option value="ethernet">有线 WAN 口</option></select>
+      <div id="uplinkWifiFields">
+        <div class="field"><label for="f-campus-ssid">校园 Wi-Fi 名称</label></div>
+        <input id="f-campus-ssid" type="text" maxlength="32" placeholder="HQXY-LG" autocomplete="off">
+        <div class="field"><label for="f-campus-radio">连接频段</label></div>
+        <select id="f-campus-radio"><option value="radio1">5 GHz（推荐）</option><option value="radio0">2.4 GHz</option></select>
+      </div>
+      <p class="hint left">保存后会短暂断网。上游断线时，路由器会自动重新获取地址并重新认证。</p>
+    </section>
+    <section class="group"><h2>校园网账号</h2>
+      <p class="hint left">学校要求登录账号才能上网。网络正常时可以不改。</p>
+      <div class="field"><label for="f-user">账号</label><span class="help-tip" id="help-f-user" tabindex="0" role="note" aria-label="帮助：学校发给你的上网账号，通常是学号或手机号。" data-tip="学校发给你的上网账号，通常是学号或手机号。">?</span></div>
+      <input id="f-user" type="text" placeholder="学号或手机号" autocomplete="username" aria-describedby="help-f-user">
+      <div class="field"><label for="f-pass">密码</label><span class="help-tip" id="help-f-pass" tabindex="0" role="note" aria-label="帮助：校园网账号的密码，用于自动登录。" data-tip="校园网账号的密码，用于自动登录。">?</span></div>
+      <input id="f-pass" type="password" placeholder="校园网密码" autocomplete="current-password" aria-describedby="help-f-pass">
+      <label class="switch-row"><span>断线自动重连<small>网络断开后自动重新登录。</small></span><input id="f-enable" type="checkbox"></label>
+    </section>
+    <section class="group"><h2>进阶设置</h2>
+      <p class="hint left">下面几项保持默认就能正常用，遇到问题再改。</p>
+      <label class="switch-row"><span>允许设备互相访问<small>投屏、共享打印机需要打开；关闭后设备之间更隔离。</small></span><input id="f-isolate" type="checkbox"></label>
+      <label class="switch-row"><span>网络加速<small>多人同时用网时减少卡顿，最高速度会略降一点。</small></span><input id="f-sqm" type="checkbox"></label>
+      <label class="switch-row"><span>每天凌晨自动重启<small>凌晨 4 点重启一次，长期运行更稳定；重启会断网约 1 分钟。</small></span><input id="f-autoreboot" type="checkbox"></label>
+    </section>
+    <section class="group"><h2>更多</h2>
+      <button type="button" class="link-row" id="toWizard"><span>首次向导<small>带你一步步设置管理密码、Wi-Fi 和校园网账号</small></span><b>打开</b></button>
+      <button type="button" class="link-row" id="updateBtn"><span>检查更新<small>从 GitHub 获取最新版控制中心与设备脚本</small></span><b id="updateBadge">检查</b></button>
+      <a class="link-row" href="/cgi-bin/luci/admin/campus/network" target="_blank" rel="noopener"><span>网络加速与防检测<small>SQM 带宽、UA2F 等详细设置</small></span><b>打开</b></a>
+      <a class="link-row" href="/cgi-bin/luci/admin/status/overview" target="_blank" rel="noopener"><span>高级管理<small>端口转发、VPN、防火墙等专业功能，进入 OpenWrt 原生界面</small></span><b>打开</b></a>
+      <a class="link-row" href="#devices" id="toDevices"><span>查看连接的设备<small>谁在用这个 Wi-Fi</small></span><b>查看</b></a>
+      <button type="button" class="link-row danger" id="factoryResetBtn"><span>恢复出厂设置<small>清空校园网账号、Wi-Fi 名称和密码、管理密码等设置，回到首次刷机后的初始状态</small></span><b>重置</b></button>
+    </section>
+  </fieldset></form>
+</main>
+</div>
+<div id="savebar" class="savebar hidden"><span id="saveMsg" class="message" role="status"></span><button id="discardBtn" class="link-inline hidden" type="button">撤销</button><button id="saveBtn" disabled class="primary" type="button">保存</button></div>
+</div>
+<div id="wizard" class="wizard hidden" role="dialog" aria-modal="true" aria-labelledby="wzTitle" aria-describedby="wzIntro">
+  <div class="wz-card">
+    <div class="wz-head"><span id="wzStepLabel">第 1 步 / 共 3 步</span><button type="button" id="wzClose" class="wz-close">稍后再说</button></div>
+    <h2 id="wzTitle">开始设置</h2>
+    <p class="wz-intro" id="wzIntro">先设置路由器管理密码，之后进入后台都用它。</p>
+    <div class="wz-body">
+      <section class="wz-step" data-step="1">
+        <div class="field"><label for="wz-pass1">新的管理密码</label><span class="help-tip" id="help-wz-pass1" tabindex="0" role="note" aria-label="帮助：至少 8 位。以后进入这个后台和 OpenWrt 都用它；忘记后需要重置路由器。" data-tip="至少 8 位。以后进入这个后台和 OpenWrt 都用它；忘记后需要重置路由器。">?</span></div>
+        <input id="wz-pass1" type="password" minlength="8" autocomplete="new-password" placeholder="至少 8 位" aria-describedby="help-wz-pass1">
+        <div class="field"><label for="wz-pass2">再输入一次</label></div>
+        <input id="wz-pass2" type="password" minlength="8" autocomplete="new-password" placeholder="确认密码">
+      </section>
+      <section class="wz-step hidden" data-step="2">
+        <div class="field"><label for="wz-ssid">Wi-Fi 名称</label><span class="help-tip" id="help-wz-ssid" tabindex="0" role="note" aria-label="帮助：手机搜索无线网络时看到的名字。" data-tip="手机搜索无线网络时看到的名字。">?</span></div>
+        <input id="wz-ssid" type="text" maxlength="32" placeholder="例如 302-宿舍" aria-describedby="help-wz-ssid">
+        <div class="field"><label for="wz-key">Wi-Fi 密码</label><span class="help-tip" id="help-wz-key" tabindex="0" role="note" aria-label="帮助：至少 8 位。设置完成后，手机和电脑要用新密码重新连接。" data-tip="至少 8 位。设置完成后，手机和电脑要用新密码重新连接。">?</span></div>
+        <input id="wz-key" type="password" minlength="8" maxlength="63" autocomplete="new-password" placeholder="至少 8 位" aria-describedby="help-wz-key">
+      </section>
+      <section class="wz-step hidden" data-step="3">
+        <div class="field"><label for="wz-user">校园网账号</label><span class="help-tip" id="help-wz-user" tabindex="0" role="note" aria-label="帮助：学校发给你的上网账号，通常是学号或手机号。" data-tip="学校发给你的上网账号，通常是学号或手机号。">?</span></div>
+        <input id="wz-user" type="text" placeholder="学号或手机号" autocomplete="username" aria-describedby="help-wz-user">
+        <div class="field"><label for="wz-pass">校园网密码</label><span class="help-tip" id="help-wz-pass" tabindex="0" role="note" aria-label="帮助：校园网账号的密码，用于自动登录。" data-tip="校园网账号的密码，用于自动登录。">?</span></div>
+        <input id="wz-pass" type="password" placeholder="校园网密码" autocomplete="current-password" aria-describedby="help-wz-pass">
+        <p class="hint left">点完成后会自动登录一次，成功才算设置好。</p>
+      </section>
+    </div>
+    <div class="wz-status" id="wzStatus" role="status"></div>
+    <div class="wz-foot"><button type="button" id="wzBack" class="ghost">上一步</button><button type="button" id="wzNext" class="primary">下一步</button></div>
+  </div>
+</div>
+<div id="resetDlg" class="wizard hidden" role="dialog" aria-modal="true" aria-labelledby="rsTitle" aria-describedby="rsIntro">
+  <div class="wz-card">
+    <div class="wz-head"><span>恢复出厂设置</span><button type="button" id="rsClose" class="wz-close">取消</button></div>
+    <h2 id="rsTitle">确认恢复出厂？</h2>
+    <p class="wz-intro" id="rsIntro">将清空校园网账号、Wi-Fi 名称和密码、管理密码、网络加速等全部设置，并重启路由器。恢复后 Wi-Fi 变为开放网络（无密码），管理密码为空，需要重新走首次向导。已安装的固件、软件包和控制中心会保留。</p>
+    <div class="field"><label for="rsPass">输入当前管理密码确认</label></div>
+    <input id="rsPass" type="password" autocomplete="current-password" placeholder="当前管理密码">
+    <div class="wz-status" id="rsStatus" role="status"></div>
+    <div class="wz-foot"><button type="button" id="rsCancel" class="ghost">取消</button><button type="button" id="rsConfirm" class="primary danger">确认恢复出厂</button></div>
+  </div>
+</div>
+<div id="updateDlg" class="wizard hidden" role="dialog" aria-modal="true" aria-labelledby="upTitle" aria-describedby="upIntro">
+  <div class="wz-card">
+    <div class="wz-head"><span>在线更新</span><button type="button" id="upClose" class="wz-close">关闭</button></div>
+    <h2 id="upTitle">检查更新</h2>
+    <p class="wz-intro" id="upIntro">从 GitHub 获取最新版控制中心与设备脚本。更新不会改动 Wi-Fi、校园网账号和固件。</p>
+    <div class="update-meta" id="upMeta">当前版本：读取中…</div>
+    <div class="update-notes hidden" id="upNotes"></div>
+    <div class="wz-status" id="upStatus" role="status"></div>
+    <div class="wz-foot"><button type="button" id="upCancel" class="ghost">关闭</button><button type="button" id="upApply" class="primary" disabled>安装更新</button></div>
+  </div>
+</div>
+<script src="app.js?v=1.0.0"></script>
+</body></html>

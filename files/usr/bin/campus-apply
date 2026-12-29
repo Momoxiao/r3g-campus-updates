@@ -1,0 +1,97 @@
+#!/bin/sh
+# Apply dashboard settings as one transaction. Values are \xHH-escaped UTF-8 bytes for printf %b.
+set -eu
+umask 077
+exec 2>&1
+LOG=/var/log/campus.log
+note() { printf '%s [apply] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG" 2>/dev/null || true; }
+mode=${1:-}
+[ "$mode" = apply ] || { echo 'usage: campus-apply apply ...' >&2; exit 2; }
+[ $# -ge 14 ] || { echo '参数不完整' >&2; exit 2; }
+# 只使用 BusyBox 内建 printf：默认 R3G 镜像没有自带解码命令。
+dec() { printf '%b' "$1"; }
+SSID=$(dec "$2"); KEY=$(dec "$3"); WIFI=$4; BAND5=$5; ISOLATE=$6; SQM=$7; AUTOREBOOT=$8
+USER=$(dec "$9"); PASS=$(dec "${10}"); ENABLE=${11}
+UPLINK_MODE=${12}; UPLINK_SSID=$(dec "${13}"); UPLINK_RADIO=${14}
+[ -n "$SSID" ] && [ ${#SSID} -le 32 ] || { echo 'Wi-Fi 名称无效' >&2; exit 2; }
+[ ${#KEY} -ge 8 ] && [ ${#KEY} -le 63 ] || { echo 'Wi-Fi 密码长度无效' >&2; exit 2; }
+case "$WIFI$BAND5$ISOLATE$SQM$AUTOREBOOT$ENABLE" in *[!01]*) echo '开关参数无效' >&2; exit 2;; esac
+case "$UPLINK_MODE" in ethernet) ;; wifi) [ -n "$UPLINK_SSID" ] || { echo '校园 Wi-Fi 名称不能为空' >&2; exit 2; } ;; *) echo '上网方式无效' >&2; exit 2;; esac
+
+if [ -r /usr/bin/campus-uplink ]; then . /usr/bin/campus-uplink; fi
+have_uplink=0
+command -v uplink_stage >/dev/null 2>&1 && have_uplink=1
+[ "$UPLINK_MODE" = wifi ] && [ "$have_uplink" != 1 ] && { echo '缺少校园 Wi-Fi 配置助手' >&2; exit 1; }
+BACKUP="${TMPDIR:-/tmp}/campus-apply.$$"
+mkdir -m 700 "$BACKUP" || { echo '无法创建临时备份目录' >&2; exit 1; }
+COMMITTED=0
+rollback() {
+  [ "$COMMITTED" = 1 ] && return 0
+  for c in wireless network firewall sqm bitsrunlogin-go; do
+    [ -s "$BACKUP/$c" ] || continue
+    uci import "$c" < "$BACKUP/$c" 2>/dev/null || true
+    uci commit "$c" 2>/dev/null || true
+  done
+}
+trap 'rc=$?; [ "$COMMITTED" = 1 ] || { rollback; note "保存失败，已回滚 (rc=$rc)"; }; rm -rf "$BACKUP"' EXIT
+for c in wireless network firewall sqm bitsrunlogin-go; do uci export "$c" > "$BACKUP/$c" 2>/dev/null || true; done
+
+# 只改本工具管理的默认 AP，保留用户自己的访客/物联网 AP。
+sections=$(uci -q show wireless | sed -n 's/^wireless\.\(default_radio[0-9]*\)=wifi-iface$/\1/p')
+ap_count=0
+for s in $sections; do
+  [ "$(uci -q get wireless.$s.mode)" = ap ] || continue
+  dev=$(uci -q get "wireless.$s.device" || true)
+  disabled=$([ "$WIFI" = 1 ] && echo 0 || echo 1)
+  case "$s:$dev" in default_radio1:*|*:radio1|*:radio1.*) [ "$BAND5" = 1 ] || disabled=1;; esac
+  uci set "wireless.$s.ssid=$SSID"
+  uci set "wireless.$s.key=$KEY"
+  uci set "wireless.$s.encryption=psk2"
+  uci set "wireless.$s.disabled=$disabled"
+  uci set "wireless.$s.isolate=$ISOLATE"
+  ap_count=$((ap_count + 1))
+done
+[ "$ap_count" -gt 0 ] || { echo '找不到受管 Wi-Fi 配置' >&2; exit 1; }
+
+if [ "$have_uplink" = 1 ]; then
+  if [ "$UPLINK_MODE" = wifi ]; then
+    uplink_stage wifi "$UPLINK_SSID" "$UPLINK_RADIO" || exit 1
+  else
+    uplink_stage ethernet '' radio1 || exit 1
+  fi
+fi
+if uci -q get sqm.wan >/dev/null 2>&1; then uci set sqm.wan.enabled="$SQM"; fi
+uci set bitsrunlogin-go.config.username="$USER"
+uci set bitsrunlogin-go.config.password="$PASS"
+uci set bitsrunlogin-go.config.enabled="$ENABLE"
+# 1.6.7 的日志文件受 debug 开关控制，关闭时控制中心无法读到认证结果。
+uci set bitsrunlogin-go.config.debug='1'
+uci commit wireless
+uci commit network
+uci commit firewall
+uci commit sqm 2>/dev/null || true
+uci commit bitsrunlogin-go
+/usr/bin/campus-autoreboot "$([ "$AUTOREBOOT" = 1 ] && echo on || echo off)" >/dev/null 2>&1 || true
+COMMITTED=1
+rm -rf "$BACKUP"
+trap - EXIT
+note "设置已写入，安排后台重载"
+# 先让 rpcd 把回执发回浏览器，再在后台重载网络/Wi-Fi/认证。
+# 否则手机经 Wi-Fi 保存时连接先断，控制中心会把已生效的保存误报为失败。
+(
+  sleep 1
+  /etc/init.d/network reload >/dev/null 2>&1 || true
+  wifi reload >/dev/null 2>&1 || true
+  if [ "$UPLINK_MODE" = wifi ]; then ifup wwan >/dev/null 2>&1 || true; fi
+  if [ "$SQM" = 1 ]; then
+    /etc/init.d/sqm enable >/dev/null 2>&1 || true
+    /etc/init.d/sqm restart >/dev/null 2>&1 || true
+  else
+    /etc/init.d/sqm disable >/dev/null 2>&1 || true
+    /etc/init.d/sqm stop >/dev/null 2>&1 || true
+  fi
+  /etc/init.d/bitsrunlogin-go restart >/dev/null 2>&1 || true
+  note "后台重载完成"
+) </dev/null >/dev/null 2>&1 &
+note "设置已应用"
+echo applied

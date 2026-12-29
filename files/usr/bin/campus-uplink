@@ -1,0 +1,99 @@
+#!/bin/sh
+# Sourced by provision.sh and campus-apply. Stage changes only; caller commits.
+uplink_get() { uci -q get "$1" || :; }
+uplink_error() { echo "$*" >&2; return 1; }
+
+# Find both the current named section and older anonymous STA sections.
+uplink_sta_section() {
+  local s mode net
+  for s in $(uci -q show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+    mode=$(uplink_get "wireless.$s.mode")
+    net=$(uplink_get "wireless.$s.network")
+    [ "$mode" = sta ] || continue
+    case " $net " in *' wwan '*) echo "$s"; return 0;; esac
+  done
+  return 1
+}
+
+uplink_check() {
+  local sta existing
+  case "$1" in
+    ethernet) return 0 ;;
+    wifi) ;;
+    *) uplink_error '未知上网方式'; return 1 ;;
+  esac
+  case "$3" in radio0|radio1) ;; *) uplink_error '请选择 2.4 或 5 GHz'; return 1 ;; esac
+  [ "$(uplink_get wireless.$3)" = wifi-device ] || { uplink_error '找不到所选无线设备'; return 1; }
+  [ -n "$2" ] && [ "$(printf %s "$2" | wc -c)" -le 32 ] &&
+    ! printf %s "$2" | LC_ALL=C grep -q '[[:cntrl:]]' || { uplink_error '校园网名称须为 1–32 字节且无控制字符'; return 1; }
+  sta=$(uplink_sta_section || true)
+  existing=$(uplink_get "wireless.$sta.ssid")
+  if [ -n "$(uplink_get network.wwan)" ] && [ -z "$sta" ]; then
+    uplink_error '已有其他 wwan 配置，未覆盖，请先在 LuCI 中检查'; return 1
+  fi
+  if [ -n "$sta" ] && [ "$(uplink_get wireless.$sta.campus_managed)" != 1 ] && [ "$existing" != "$2" ]; then
+    uplink_error '已有其他校园 Wi-Fi 上游，未覆盖，请先在 LuCI 中检查'; return 1
+  fi
+}
+
+uplink_stage() {
+  local mode="$1" ssid="$2" radio="$3" zone='' z managed prev metric sta
+  uplink_check "$mode" "$ssid" "$radio" || return 1
+  sta=$(uplink_sta_section || true)
+  managed=$(uplink_get "wireless.$sta.campus_managed")
+  # Migrate the older HQXY-LG STA section created before campus_sta was named.
+  if [ -n "$sta" ] && [ "$managed" != 1 ] && [ "$(uplink_get wireless.$sta.ssid)" = "$ssid" ]; then
+    uci set "wireless.$sta.campus_managed=1"
+    uci set "wireless.$sta.old_sqm=$(uplink_get sqm.wan.interface)"
+    uci set "wireless.$sta.old_interfaces=$(uplink_get bitsrunlogin-go.config.interfaces)"
+    uci set "wireless.$sta.old_metric=$(uplink_get network.wan.metric)"
+    managed=1
+  fi
+  if [ "$mode" = ethernet ] && [ "$managed" != 1 ]; then return 0; fi
+  for z in $(uci -q show firewall | sed -n 's/^firewall\.\([^.=]*\)=zone$/\1/p'); do
+    if [ "$(uplink_get "firewall.$z.name")" = wan ]; then zone="firewall.$z"; break; fi
+  done
+  [ -n "$zone" ] || { uplink_error '找不到 WAN 防火墙区域'; return 1; }
+  if [ "$mode" = ethernet ]; then
+    case " $(uplink_get "$zone.network") " in *' wwan '*) uci del_list "$zone.network=wwan" ;; esac
+    prev=$(uplink_get "wireless.$sta.old_metric")
+    if [ "$(uplink_get network.wan.metric)" = 50 ]; then
+      if [ -n "$prev" ]; then uci set "network.wan.metric=$prev"; else uci delete network.wan.metric; fi
+    fi
+    if [ "$(uplink_get sqm.wan.interface)" = wwan ]; then
+      prev=$(uplink_get "wireless.$sta.old_sqm")
+      uci set "sqm.wan.interface=${prev:-wan}"
+    fi
+    uci delete "wireless.$sta"
+    uci delete network.wwan
+    return 0
+  fi
+
+  if [ -z "$sta" ]; then
+    sta=campus_sta
+    uci set wireless.$sta=wifi-iface
+    uci set wireless.$sta.campus_managed=1
+    uci set "wireless.$sta.old_sqm=$(uplink_get sqm.wan.interface)"
+    uci set "wireless.$sta.old_interfaces=$(uplink_get bitsrunlogin-go.config.interfaces)"
+    metric=$(uplink_get network.wan.metric)
+    uci set "wireless.$sta.old_metric=$metric"
+    if uci -q get network.wan >/dev/null 2>&1; then uci set network.wan.metric=50; fi
+  fi
+  uci set network.wwan=interface
+  uci set network.wwan.proto=dhcp
+  uci set network.wwan.metric=10
+  case " $(uplink_get "$zone.network") " in *' wwan '*) ;; *) uci add_list "$zone.network=wwan" ;; esac
+  uci set "wireless.$radio.disabled=0"
+  uci set "wireless.$sta.device=$radio"
+  uci set wireless.$sta.mode=sta
+  uci set wireless.$sta.network=wwan
+  uci set "wireless.$sta.ssid=$ssid"
+  uci set wireless.$sta.encryption=none
+  uci -q delete "wireless.$sta.key" || :
+  uci set wireless.$sta.disabled=0
+  if [ -n "$(uplink_get sqm.wan)" ]; then
+    # sqm-scripts 需要真实网卡名（phyN-sta0），逻辑接口 wwan 会启动失败。
+    case "$radio" in radio0) sqm_dev=phy0-sta0 ;; *) sqm_dev=phy1-sta0 ;; esac
+    uci set sqm.wan.interface="$sqm_dev"
+  fi
+}

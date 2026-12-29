@@ -1,0 +1,208 @@
+#!/bin/sh
+# 在线更新：从公开 GitHub 仓库的不可变 tag 拉取可更新文件并安装。
+# 用法: campus-update {status|check|apply|rollback}
+# 发布仓库只包含控制中心页面、campus-* 脚本、热点脚本和 LuCI 页面；不含固件、配置或密钥。
+set -u
+umask 077
+LOG=/var/log/campus.log
+note() { printf '%s [update] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG" 2>/dev/null || true; }
+
+REPO="${CAMPUS_UPDATE_REPO:-Momoxiao/r3g-campus-updates}"
+API="${CAMPUS_UPDATE_API:-https://data.jsdelivr.com/v1/package/gh/$REPO}"
+CDN="${CAMPUS_UPDATE_CDN:-https://cdn.jsdelivr.net/gh/$REPO}"
+STATE_DIR="${CAMPUS_UPDATE_STATE:-/etc/campus-update}"
+VERSION_FILE="${CAMPUS_UPDATE_VERSION_FILE:-/etc/campus-version}"
+ROOT="${CAMPUS_UPDATE_ROOT:-}"
+CONF=/etc/campus-update.conf
+[ -r "$CONF" ] && . "$CONF"
+STAGE="$STATE_DIR/stage"
+BACKUP="$STATE_DIR/backup"
+BVER="$STATE_DIR/backup.version"
+MANIFEST="$STATE_DIR/manifest.json"
+mkdir -p "$STATE_DIR" 2>/dev/null || { echo 'error=无法创建状态目录'; exit 1; }
+
+kv() { printf '%s=%s\n' "$1" "$2"; }
+clean() { printf '%s' "$*" | tr '\n\r' '  ' | sed 's/  *$//'; }
+fail() { rm -rf "$STAGE" "$STATE_DIR/paths" "$STATE_DIR/targets" "$STATE_DIR/shas" "$STATE_DIR/modes"; kv ok 0; kv error "$(clean "$*")"; exit 1; }
+
+current_version() {
+  if [ -r "$VERSION_FILE" ]; then
+    v=$(tr -d ' \r\n' < "$VERSION_FILE" 2>/dev/null)
+    if printf '%s\n' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then printf '%s\n' "$v"; return 0; fi
+  fi
+  printf '0.0.0\n'
+}
+is_semver() { printf '%s\n' "${1:-}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; }
+ver_gt() {
+  awk -v a="$1" -v b="$2" 'BEGIN { split(a,x,"."); split(b,y,"."); for (i=1;i<=3;i++) { if ((x[i]+0)>(y[i]+0)) exit 0; if ((x[i]+0)<(y[i]+0)) exit 1 } exit 1 }'
+}
+fetch() {
+  rm -f "$2"
+  uclient-fetch -T "${UPDATE_TIMEOUT:-25}" -O "$2" "$1" >/dev/null 2>&1 && [ -s "$2" ]
+}
+latest_version() {
+  rm -f "$STATE_DIR/api.json"
+  fetch "$API" "$STATE_DIR/api.json" || return 1
+  if command -v jsonfilter >/dev/null 2>&1; then
+    jsonfilter -i "$STATE_DIR/api.json" -e '@.versions[*]' 2>/dev/null
+  else
+    sed -n 's/.*"\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' "$STATE_DIR/api.json"
+  fi | tr -d '\r' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | awk -F. 'NF==3 { if (best=="" || ($1+0)>b1 || (($1+0)==b1 && ($2+0)>b2) || (($1+0)==b1 && ($2+0)==b2 && ($3+0)>b3)) { best=$0; b1=$1+0; b2=$2+0; b3=$3+0 } } END { if (best!="") print best }'
+}
+download_manifest() {
+  rm -f "$MANIFEST"
+  fetch "$CDN@$1/manifest.json" "$MANIFEST" || return 1
+  mv=$(jsonfilter -i "$MANIFEST" -e '@.version' 2>/dev/null | tr -d '\r')
+  [ "$mv" = "$1" ] || return 2
+  tag=$(jsonfilter -i "$MANIFEST" -e '@.tag' 2>/dev/null | tr -d '\r')
+  [ "$tag" = "v$1" ] || return 3
+  return 0
+}
+
+do_status() {
+  kv ok 1; kv current "$(current_version)"; kv repo "$REPO"
+  if [ -f "$STATE_DIR/last" ]; then kv last "$(tr -d '\r\n' < "$STATE_DIR/last")"; fi
+  if [ -d "$BACKUP" ]; then kv rollback 1; else kv rollback 0; fi
+}
+
+do_check() {
+  cur=$(current_version)
+  latest=$(latest_version)
+  is_semver "$latest" || fail "无法连接更新服务器或没有可用版本（${REPO}）"
+  kv ok 1; kv current "$cur"; kv latest "$latest"; kv repo "$REPO"
+  if ver_gt "$latest" "$cur"; then
+    download_manifest "$latest" || fail "无法下载或校验更新清单（v${latest}）"
+    notes=$(jsonfilter -i "$MANIFEST" -e '@.notes' 2>/dev/null | tr '\n\r' '  ')
+    count=$(jsonfilter -i "$MANIFEST" -e '@.files[*].path' 2>/dev/null | wc -l | tr -d ' ')
+    size=$(jsonfilter -i "$MANIFEST" -e '@.files[*].size' 2>/dev/null | awk '{s+=$1} END{print s+0}')
+    kv update 1; kv tag "v$latest"; kv files "$count"; kv size "$size"; kv notes "$(clean "$notes")"
+  else
+    kv update 0; kv notes ''
+  fi
+}
+
+restore_backup() {
+  if [ -d "$BACKUP" ]; then
+    find "$BACKUP" -type f 2>/dev/null | while IFS= read -r f; do
+      rel=${f#"$BACKUP"}
+      t="$ROOT$rel"
+      mkdir -p "$(dirname "$t")" 2>/dev/null || true
+      if cp "$f" "$t" 2>/dev/null; then tmode=$(stat -c %a "$f" 2>/dev/null || echo 644); chmod "$tmode" "$t" 2>/dev/null || true; else cp -p "$f" "$t" 2>/dev/null || true; fi
+    done
+  fi
+  if [ -f "$STATE_DIR/newfiles" ]; then
+    while IFS= read -r rel; do [ -n "$rel" ] && rm -f "$ROOT$rel" 2>/dev/null || true; done < "$STATE_DIR/newfiles"
+  fi
+  if [ -f "$BVER" ]; then cp "$BVER" "$VERSION_FILE" 2>/dev/null || true; else rm -f "$VERSION_FILE" 2>/dev/null || true; fi
+}
+
+do_apply() {
+  cur=$(current_version)
+  latest=$(latest_version)
+  is_semver "$latest" || fail "无法连接更新服务器或没有可用版本（${REPO}）"
+  if ! ver_gt "$latest" "$cur"; then
+    kv ok 1; kv updated 0; kv version "$cur"; kv previous "$cur"; kv message '已是最新版本'; return 0
+  fi
+  download_manifest "$latest" || fail "无法下载或校验更新清单（v${latest}）"
+  rm -rf "$STAGE" "$STATE_DIR/paths" "$STATE_DIR/targets" "$STATE_DIR/shas" "$STATE_DIR/modes"
+  mkdir -p "$STAGE" || fail '无法创建暂存目录'
+  jsonfilter -i "$MANIFEST" -e '@.files[*].path' > "$STATE_DIR/paths" 2>/dev/null
+  jsonfilter -i "$MANIFEST" -e '@.files[*].target' > "$STATE_DIR/targets" 2>/dev/null
+  jsonfilter -i "$MANIFEST" -e '@.files[*].sha256' > "$STATE_DIR/shas" 2>/dev/null
+  jsonfilter -i "$MANIFEST" -e '@.files[*].mode' > "$STATE_DIR/modes" 2>/dev/null
+  n=$(wc -l < "$STATE_DIR/paths" | tr -d ' ')
+  [ "$n" -gt 0 ] || fail '更新清单为空'
+  [ "$(wc -l < "$STATE_DIR/targets" | tr -d ' ')" = "$n" ] || fail '更新清单格式错误'
+  [ "$(wc -l < "$STATE_DIR/shas" | tr -d ' ')" = "$n" ] || fail '更新清单格式错误'
+  [ "$(wc -l < "$STATE_DIR/modes" | tr -d ' ')" = "$n" ] || fail '更新清单格式错误'
+  [ -z "$(sort "$STATE_DIR/targets" | uniq -d)" ] || fail '更新清单包含重复目标'
+  i=1
+  while [ "$i" -le "$n" ]; do
+    path=$(sed -n "${i}p" "$STATE_DIR/paths" | tr -d '\r')
+    target=$(sed -n "${i}p" "$STATE_DIR/targets" | tr -d '\r')
+    sha=$(sed -n "${i}p" "$STATE_DIR/shas" | tr -d '\r' | tr 'A-F' 'a-f')
+    mode=$(sed -n "${i}p" "$STATE_DIR/modes" | tr -d '\r')
+    case "$path" in files/*) ;; *) fail "非法源路径：$path" ;; esac
+    case "$path" in *..*) fail "非法源路径：$path" ;; esac
+    case "$target" in
+      /www/campus/*|/usr/bin/campus-*|/etc/hotplug.d/iface/95-campus|/www/index.html|/www/luci-static/resources/view/campus/*|/usr/lib/lua/luci/view/campus/*|/usr/share/luci/menu.d/luci-app-campus.json|/usr/share/rpcd/acl.d/luci-app-campus.json) ;;
+      *) fail "目标路径不在允许范围：$target" ;;
+    esac
+    case "$target" in *..*) fail "非法目标路径：$target" ;; esac
+    case "$mode" in 644|755) ;; *) fail "非法权限：$mode" ;; esac
+    case "$sha" in *[!0-9a-f]*|'') fail "校验值无效：$target" ;; esac
+    [ ${#sha} -eq 64 ] || fail "校验值长度错误：$target"
+    dest="$STAGE$target"
+    mkdir -p "$(dirname "$dest")" || fail "无法创建暂存目录：$target"
+    fetch "$CDN@$latest/$path" "$dest" || fail "下载失败：$target"
+    actual=$(sha256sum "$dest" | awk '{print $1}' | tr 'A-F' 'a-f')
+    [ "$actual" = "$sha" ] || fail "校验失败：$target"
+    case "$target" in
+      /usr/bin/campus-*|/etc/hotplug.d/iface/95-campus) sh -n "$dest" 2>/dev/null || fail "脚本语法检查失败：$target" ;;
+      *.json|*.webmanifest) jsonfilter -i "$dest" -e '@' >/dev/null 2>&1 || fail "JSON 格式检查失败：$target" ;;
+    esac
+    i=$((i + 1))
+  done
+
+  rm -rf "$BACKUP" "$BVER"
+  mkdir -p "$BACKUP" || fail '无法创建备份目录'
+  if [ -f "$VERSION_FILE" ]; then cp "$VERSION_FILE" "$BVER" 2>/dev/null || true; fi
+  : > "$STATE_DIR/newfiles"
+  i=1
+  while [ "$i" -le "$n" ]; do
+    target=$(sed -n "${i}p" "$STATE_DIR/targets" | tr -d '\r')
+    tpath="$ROOT$target"
+    if [ -e "$tpath" ]; then
+      mkdir -p "$BACKUP$(dirname "$target")" || fail "无法创建备份目录：$target"
+      cp -p "$tpath" "$BACKUP$target" || fail "备份失败：$target"
+      chmod u+w "$BACKUP$target" 2>/dev/null || true
+    else
+      printf '%s\n' "$target" >> "$STATE_DIR/newfiles"
+    fi
+    i=$((i + 1))
+  done
+
+  i=1
+  while [ "$i" -le "$n" ]; do
+    target=$(sed -n "${i}p" "$STATE_DIR/targets" | tr -d '\r')
+    mode=$(sed -n "${i}p" "$STATE_DIR/modes" | tr -d '\r')
+    tpath="$ROOT$target"
+    tmp="$tpath.tmp.$$"
+    if ! mkdir -p "$(dirname "$tpath")" 2>/dev/null || ! cp "$STAGE$target" "$tmp" 2>/dev/null || ! chmod "$mode" "$tmp" 2>/dev/null || ! mv "$tmp" "$tpath" 2>/dev/null; then
+      rm -f "$tmp" 2>/dev/null || true
+      restore_backup
+      fail "写入失败，已回滚：$target"
+    fi
+    i=$((i + 1))
+  done
+  if ! printf '%s\n' "$latest" > "$VERSION_FILE.tmp" 2>/dev/null || ! mv "$VERSION_FILE.tmp" "$VERSION_FILE" 2>/dev/null; then
+    rm -f "$VERSION_FILE.tmp" 2>/dev/null || true
+    restore_backup
+    fail '写入版本号失败，已回滚'
+  fi
+  cp "$MANIFEST" "$STATE_DIR/installed.json" 2>/dev/null || true
+  printf '%s %s\n' "$latest" "$(date '+%Y-%m-%d %H:%M:%S')" > "$STATE_DIR/last"
+  notes=$(jsonfilter -i "$MANIFEST" -e '@.notes' 2>/dev/null | tr '\n\r' '  ')
+  note "已更新 $cur -> ${latest}（${n} 个文件）"
+  rm -rf "$STAGE" "$STATE_DIR/paths" "$STATE_DIR/targets" "$STATE_DIR/shas" "$STATE_DIR/modes"
+  kv ok 1; kv updated 1; kv version "$latest"; kv previous "$cur"; kv files "$n"; kv notes "$(clean "$notes")"
+}
+
+do_rollback() {
+  [ -d "$BACKUP" ] || fail '没有可回滚的备份'
+  cur=$(current_version)
+  old=$(tr -d ' \r\n' < "$BVER" 2>/dev/null || true)
+  restore_backup
+  rm -rf "$BACKUP" "$BVER" "$STATE_DIR/newfiles"
+  printf '%s %s\n' "${old:-unknown}" "$(date '+%Y-%m-%d %H:%M:%S')" > "$STATE_DIR/last"
+  note "已回滚 $cur -> ${old:-unknown}"
+  kv ok 1; kv rolled_back 1; kv version "${old:-unknown}"; kv previous "$cur"
+}
+
+case "${1:-status}" in
+  status) do_status ;;
+  check) do_check ;;
+  apply) do_apply ;;
+  rollback) do_rollback ;;
+  *) echo 'usage: campus-update {status|check|apply|rollback}' >&2; exit 2 ;;
+esac

@@ -1,0 +1,24 @@
+# Sourced by hotplug-call after a logical interface comes up, including reconnects.
+[ "$ACTION" = ifup ] || return 0 2>/dev/null || exit 0
+[ "$(uci -q get bitsrunlogin-go.config.enabled)" = 1 ] || return 0 2>/dev/null || exit 0
+
+# 只检查本工具管理的 STA（含从旧版本迁移、但不叫 campus_sta 的段）。
+managed_wwan() {
+  local s mode net
+  for s in $(uci -q show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+    [ "$(uci -q get wireless.$s.mode)" = sta ] || continue
+    # 本工具新建的段叫 campus_sta；旧版本/迁移段可能叫 wwan 或已带标记。
+    [ "$s" = wwan ] || [ "$(uci -q get wireless.$s.campus_managed)" = 1 ] || continue
+    net=$(uci -q get wireless.$s.network 2>/dev/null || true)
+    case " $net " in *' wwan '*) return 0;; esac
+  done
+  return 1
+}
+
+case "$INTERFACE" in
+  wwan) managed_wwan || return 0 2>/dev/null || exit 0 ;;
+  wan) ;;
+  *) return 0 2>/dev/null || exit 0 ;;
+esac
+printf '%s [hotplug] %s ifup，重新启动认证\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$INTERFACE" >>/var/log/campus.log 2>/dev/null || true
+/etc/init.d/bitsrunlogin-go restart >/dev/null 2>&1 || true

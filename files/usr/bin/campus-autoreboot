@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+CRON=/etc/crontabs/root
+MARK='# campus-autoreboot'
+note() { printf '%s [autoreboot] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>/var/log/campus.log 2>/dev/null || true; }
+case "${1:-status}" in
+  status) grep -qF "$MARK" "$CRON" 2>/dev/null && echo on || echo off ;;
+  on)
+    mkdir -p /etc/crontabs
+    grep -vF "$MARK" "$CRON" 2>/dev/null > "$CRON.tmp" || true
+    printf '0 4 * * * /sbin/reboot %s\n' "$MARK" >> "$CRON.tmp"
+    mv "$CRON.tmp" "$CRON"; /etc/init.d/cron restart >/dev/null 2>&1 || true; note '已开启每日 04:00 重启'; echo on ;;
+  off)
+    mkdir -p /etc/crontabs
+    grep -vF "$MARK" "$CRON" 2>/dev/null > "$CRON.tmp" || true
+    mv "$CRON.tmp" "$CRON"; /etc/init.d/cron restart >/dev/null 2>&1 || true; note '已关闭每日自动重启'; echo off ;;
+  *) echo "usage: campus-autoreboot {status|on|off}" >&2; exit 2 ;;
+esac
