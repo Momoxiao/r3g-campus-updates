@@ -1,8 +1,8 @@
 {
-  "version": "1.0.0",
-  "tag": "v1.0.0",
-  "notes": "首次发布：控制中心、设备脚本与 LuCI 页面",
-  "releasedAt": "2026-12-29T09:55:20Z",
+  "version": "1.0.1",
+  "tag": "v1.0.1",
+  "notes": "修复部分网络下 PNG 资源下载失败：改用 jsDelivr Gcore 节点并保留回退",
+  "releasedAt": "2026-12-29T10:03:33Z",
   "files": [
     {
       "path": "files/etc/hotplug.d/iface/95-campus",
@@ -50,8 +50,8 @@
       "path": "files/usr/bin/campus-update",
       "target": "/usr/bin/campus-update",
       "mode": "755",
-      "size": 10013,
-      "sha256": "b8e1fb993861dbddc6b171979e407739619cb73ad2cf6e58dedf0039d7db0818"
+      "size": 10317,
+      "sha256": "223f00b82d2108bf016e3c3639ea56801624e4a5137bd72cdbdedace240ade48"
     },
     {
       "path": "files/usr/bin/campus-uplink",
@@ -114,7 +114,7 @@
       "target": "/www/campus/index.html",
       "mode": "644",
       "size": 17653,
-      "sha256": "3fcb6b9c48b98db98d3387b6aa620aeaadf3608ae7f50cc07ceefcfdfa8d0bc9"
+      "sha256": "da8fc131e833f64d1742efce29b578efb6963b7fc42e8895a06537def80fade6"
     },
     {
       "path": "files/www/campus/manifest.webmanifest",
