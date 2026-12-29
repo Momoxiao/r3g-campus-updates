@@ -102,7 +102,7 @@ do_reset() {
     uci set bitsrunlogin-go.config.os='Windows 10'
     uci set bitsrunlogin-go.config.os_name='Windows'
     uci set bitsrunlogin-go.config.dual_stack='0'
-    uci set bitsrunlogin-go.config.duration='300'
+    uci set bitsrunlogin-go.config.duration='30'
     uci set bitsrunlogin-go.config.timeout='5'
     uci set bitsrunlogin-go.config.enable_https='0'
     uci set bitsrunlogin-go.config.skip_cert_verify='0'
@@ -190,8 +190,8 @@ NFT
     /sbin/sysctl -w net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
   fi
 
-  # 7. 最优默认：每天 4 点自动重启开、向导标记重置、清日志
-  [ -x /usr/bin/campus-autoreboot ] && /usr/bin/campus-autoreboot on >/dev/null 2>&1 || true
+  # 7. 最优默认：定时重启默认关闭、向导标记重置、清日志
+  [ -x /usr/bin/campus-autoreboot ] && /usr/bin/campus-autoreboot off >/dev/null 2>&1 || true
   if [ -x /usr/bin/campus-wizard ]; then /usr/bin/campus-wizard reset >/dev/null 2>&1 || true; else rm -f "$WIZARD_MARK"; fi
   : >"$LOG" 2>/dev/null || true
   : >/var/run/bitsrunlogin-go/bitsrunlogin-go.log 2>/dev/null || true
@@ -199,6 +199,7 @@ NFT
   # 8. 清空管理密码（放最后，失败不影响前面配置）
   passwd -d root >/dev/null 2>&1 || fail '清空管理密码失败'
 
+  rm -f /etc/campus-devices /var/log/campus.log.prev /var/run/bitsrunlogin-go/bitsrunlogin-go.log.prev
   note "已恢复出厂设置 SSID=${SSID}（管理密码已清空，即将重启）"
 
   # 9. 重载并重启

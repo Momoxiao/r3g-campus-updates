@@ -5,6 +5,8 @@ umask 077
 exec 2>&1
 LOG=/var/log/campus.log
 note() { printf '%s [apply] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG" 2>/dev/null || true; }
+STATE=${TMPDIR:-/tmp}/campus-apply-state
+if [ "${1:-}" = status ]; then cat "$STATE"; exit; fi
 mode=${1:-}
 [ "$mode" = apply ] || { echo 'usage: campus-apply apply ...' >&2; exit 2; }
 [ $# -ge 14 ] || { echo '参数不完整' >&2; exit 2; }
@@ -13,8 +15,15 @@ dec() { printf '%b' "$1"; }
 SSID=$(dec "$2"); KEY=$(dec "$3"); WIFI=$4; BAND5=$5; ISOLATE=$6; SQM=$7; AUTOREBOOT=$8
 USER=$(dec "$9"); PASS=$(dec "${10}"); ENABLE=${11}
 UPLINK_MODE=${12}; UPLINK_SSID=$(dec "${13}"); UPLINK_RADIO=${14}
+# A=认证 W=无线 U=上游 S=队列 R=重启；旧前端没有分区参数。
+parts=${15:-AWUSR}; interval=${16:-}; schedule=${17:-daily}; at=${18:-04:00}
+case "$parts" in *[!AWUSR]*) exit 2;; esac
+case "$interval" in ''|30|60|120|300|600) ;; *) echo '检查间隔无效'; exit 2;; esac
+has() { case "$parts" in *"$1"*) return 0;; *) return 1;; esac; }
+if has W; then
 [ -n "$SSID" ] && [ ${#SSID} -le 32 ] || { echo 'Wi-Fi 名称无效' >&2; exit 2; }
 [ ${#KEY} -ge 8 ] && [ ${#KEY} -le 63 ] || { echo 'Wi-Fi 密码长度无效' >&2; exit 2; }
+fi
 case "$WIFI$BAND5$ISOLATE$SQM$AUTOREBOOT$ENABLE" in *[!01]*) echo '开关参数无效' >&2; exit 2;; esac
 case "$UPLINK_MODE" in ethernet) ;; wifi) [ -n "$UPLINK_SSID" ] || { echo '校园 Wi-Fi 名称不能为空' >&2; exit 2; } ;; *) echo '上网方式无效' >&2; exit 2;; esac
 
@@ -22,19 +31,33 @@ if [ -r /usr/bin/campus-uplink ]; then . /usr/bin/campus-uplink; fi
 have_uplink=0
 command -v uplink_stage >/dev/null 2>&1 && have_uplink=1
 [ "$UPLINK_MODE" = wifi ] && [ "$have_uplink" != 1 ] && { echo '缺少校园 Wi-Fi 配置助手' >&2; exit 1; }
+if command -v flock >/dev/null; then
+  exec 9>"$STATE.lock"; flock -n 9 || { echo '上一次设置仍在应用'; exit 1; }
+fi
+configs=''
+if has U; then configs='wireless network firewall'; elif has W; then configs=wireless; fi
+if has S || has U; then
+  if uci -q get sqm.wan >/dev/null; then configs="$configs sqm"; elif has S && [ "$SQM" = 1 ]; then echo '未安装 SQM'; exit 1; fi
+fi
+if has A; then configs="$configs bitsrunlogin-go"; fi
 BACKUP="${TMPDIR:-/tmp}/campus-apply.$$"
 mkdir -m 700 "$BACKUP" || { echo '无法创建临时备份目录' >&2; exit 1; }
 COMMITTED=0
 rollback() {
   [ "$COMMITTED" = 1 ] && return 0
-  for c in wireless network firewall sqm bitsrunlogin-go; do
+  failed=0
+  for c in $configs; do
     [ -s "$BACKUP/$c" ] || continue
-    uci import "$c" < "$BACKUP/$c" 2>/dev/null || true
-    uci commit "$c" 2>/dev/null || true
+    uci import "$c" < "$BACKUP/$c" 2>/dev/null && uci commit "$c" 2>/dev/null || failed=1
   done
+  if [ "$failed" = 1 ]; then echo '配置还原未确认，请检查设置'; note '配置还原未确认'; else note '保存失败，已回滚'; fi
 }
-trap 'rc=$?; [ "$COMMITTED" = 1 ] || { rollback; note "保存失败，已回滚 (rc=$rc)"; }; rm -rf "$BACKUP"' EXIT
-for c in wireless network firewall sqm bitsrunlogin-go; do uci export "$c" > "$BACKUP/$c" 2>/dev/null || true; done
+trap 'rc=$?; [ "$COMMITTED" = 1 ] || { rollback; }; rm -rf "$BACKUP"' EXIT
+for c in $configs; do
+  [ -z "$(uci -q changes "$c" 2>/dev/null || :)" ] || { COMMITTED=1; echo '有尚未提交的修改，请先在高级管理中处理'; exit 1; }
+  uci export "$c" > "$BACKUP/$c" && [ -s "$BACKUP/$c" ] || { COMMITTED=1; echo '配置备份失败'; exit 1; }
+done
+if has W; then
 
 # 只改本工具管理的默认 AP，保留用户自己的访客/物联网 AP。
 sections=$(uci -q show wireless | sed -n 's/^wireless\.\(default_radio[0-9]*\)=wifi-iface$/\1/p')
@@ -53,45 +76,66 @@ for s in $sections; do
 done
 [ "$ap_count" -gt 0 ] || { echo '找不到受管 Wi-Fi 配置' >&2; exit 1; }
 
-if [ "$have_uplink" = 1 ]; then
+fi
+if has U && [ "$have_uplink" = 1 ]; then
   if [ "$UPLINK_MODE" = wifi ]; then
     uplink_stage wifi "$UPLINK_SSID" "$UPLINK_RADIO" || exit 1
   else
     uplink_stage ethernet '' radio1 || exit 1
   fi
 fi
-if uci -q get sqm.wan >/dev/null 2>&1; then uci set sqm.wan.enabled="$SQM"; fi
+if has S && uci -q get sqm.wan >/dev/null 2>&1; then uci set sqm.wan.enabled="$SQM"; fi
+if has A; then
+[ -z "$interval" ] || uci set bitsrunlogin-go.config.duration="$interval"
 uci set bitsrunlogin-go.config.username="$USER"
 uci set bitsrunlogin-go.config.password="$PASS"
 uci set bitsrunlogin-go.config.enabled="$ENABLE"
 # 1.6.7 的日志文件受 debug 开关控制，关闭时控制中心无法读到认证结果。
 uci set bitsrunlogin-go.config.debug='1'
-uci commit wireless
-uci commit network
-uci commit firewall
-uci commit sqm 2>/dev/null || true
-uci commit bitsrunlogin-go
-/usr/bin/campus-autoreboot "$([ "$AUTOREBOOT" = 1 ] && echo on || echo off)" >/dev/null 2>&1 || true
+fi
+for c in $configs; do
+  uci export "$c" > "$BACKUP/next-$c"
+  uci commit "$c" || { echo "$c 提交失败"; exit 1; }
+  uci export "$c" > "$BACKUP/check-$c"
+  cmp -s "$BACKUP/check-$c" "$BACKUP/next-$c" || { echo "$c 配置回读不一致"; exit 1; }
+done
+if has R; then
+  if [ "$AUTOREBOOT" = 1 ]; then /usr/bin/campus-autoreboot on "$schedule" "$at" >/dev/null
+  else /usr/bin/campus-autoreboot off >/dev/null; fi
+fi
 COMMITTED=1
 rm -rf "$BACKUP"
 trap - EXIT
-note "设置已写入，安排后台重载"
-# 先让 rpcd 把回执发回浏览器，再在后台重载网络/Wi-Fi/认证。
-# 否则手机经 Wi-Fi 保存时连接先断，控制中心会把已生效的保存误报为失败。
+id="$(date +%s)-$$"
+result() { printf 'id=%s\nstate=%s\ndetail=%s\n' "$id" "$1" "$2" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"; }
+result pending '配置已回读，等待服务应用'
+note "设置已写入：$parts"
 (
   sleep 1
-  /etc/init.d/network reload >/dev/null 2>&1 || true
-  wifi reload >/dev/null 2>&1 || true
-  if [ "$UPLINK_MODE" = wifi ]; then ifup wwan >/dev/null 2>&1 || true; fi
-  if [ "$SQM" = 1 ]; then
-    /etc/init.d/sqm enable >/dev/null 2>&1 || true
-    /etc/init.d/sqm restart >/dev/null 2>&1 || true
-  else
-    /etc/init.d/sqm disable >/dev/null 2>&1 || true
-    /etc/init.d/sqm stop >/dev/null 2>&1 || true
+  issues=''
+  run() { label=$1; shift; "$@" || issues="$issues $label"; }
+  if has U; then
+    run 网络 /etc/init.d/network reload
   fi
-  /etc/init.d/bitsrunlogin-go restart >/dev/null 2>&1 || true
-  note "后台重载完成"
+  if has W || has U; then run 无线 wifi reload; fi
+  if has U && [ "$UPLINK_MODE" = wifi ]; then run 无线上游 ifup wwan; fi
+  if has S || has U; then
+    if [ "$(uci -q get sqm.wan.enabled || echo 0)" = 1 ]; then
+      run 队列开机启动 /etc/init.d/sqm enable
+      run 队列 /etc/init.d/sqm restart
+    elif uci -q get sqm.wan >/dev/null; then
+      run 队列禁用 /etc/init.d/sqm disable
+      run 队列停止 /etc/init.d/sqm stop
+    fi
+  fi
+  if has A; then
+    if [ "$ENABLE" = 1 ]; then
+      run 认证 /etc/init.d/bitsrunlogin-go restart
+      sleep 2
+      run 认证状态 /etc/init.d/bitsrunlogin-go running
+    else run 认证停止 /etc/init.d/bitsrunlogin-go stop; fi
+  fi
+  if [ -n "$issues" ]; then result error "$issues"; note "应用失败：$issues"
+  else result done '已回读配置并应用'; note '设置已应用'; fi
 ) </dev/null >/dev/null 2>&1 &
-note "设置已应用"
-echo applied
+printf 'applied\nid=%s\n' "$id"

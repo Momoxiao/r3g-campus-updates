@@ -1,43 +1,57 @@
 {
-  "version": "1.0.2",
-  "tag": "v1.0.2",
-  "notes": "修复回滚后脚本丢失可执行位（路由器无 stat 导致权限回退为 644）",
-  "releasedAt": "2026-12-29T10:13:04Z",
+  "version": "1.1.1",
+  "tag": "v1.1.1",
+  "notes": "新版欢迎页：会眨眼的小路由器、柔和点阵和弹性反馈。更新后退出登录即可查看。适用于 v1.1.0，v1.0.2 及更早版本需先手动升级到 v1.1.0。",
+  "releasedAt": "2026-12-29T15:30:20Z",
   "files": [
     {
       "path": "files/etc/hotplug.d/iface/95-campus",
       "target": "/etc/hotplug.d/iface/95-campus",
       "mode": "755",
-      "size": 1168,
-      "sha256": "931f601a55454a702f8ddcbcf142974695cc8ad549caf3de0b9b49e4d8e0c16d"
+      "size": 2208,
+      "sha256": "e06dd447eea84ec42e9c8abc0938651c7d21571b6cc7fd7e4df03aca97240274"
     },
     {
       "path": "files/usr/bin/campus-apply",
       "target": "/usr/bin/campus-apply",
       "mode": "755",
-      "size": 4442,
-      "sha256": "9ff5ad3c03c78afe23692dcdd5d44c13fd3b13fc7b68253338b1effc1da935e3"
+      "size": 6399,
+      "sha256": "f4b57a4aa422e97eca512965ef8e74e3054b4756e8687b971dd2d0d5f261ccb5"
     },
     {
       "path": "files/usr/bin/campus-autoreboot",
       "target": "/usr/bin/campus-autoreboot",
       "mode": "755",
-      "size": 867,
-      "sha256": "870a28a4f0c7f35dcc210f0c60055baea41d8b493b0fd6472c0dc9ed1b0c21ad"
+      "size": 2312,
+      "sha256": "5a97d4bdb57ed9b05edb47f1b80f6163d28fd7d5b6f48c9e31997c55bff6cf04"
+    },
+    {
+      "path": "files/usr/bin/campus-clients",
+      "target": "/usr/bin/campus-clients",
+      "mode": "755",
+      "size": 855,
+      "sha256": "cfb8f12d74ba0e027f126fe6b58ba56d714b9fbda888818e20e2131996962178"
+    },
+    {
+      "path": "files/usr/bin/campus-monitor",
+      "target": "/usr/bin/campus-monitor",
+      "mode": "755",
+      "size": 3940,
+      "sha256": "897c792dae463f827e8897175ec0322168b7383484e821a0c99c712ed38b329f"
     },
     {
       "path": "files/usr/bin/campus-repair",
       "target": "/usr/bin/campus-repair",
       "mode": "755",
-      "size": 1511,
-      "sha256": "2937f4f4fa06f239b75dc010491e8d76e2f856131ae623983e948dea4840ab06"
+      "size": 1635,
+      "sha256": "f6774b34742c38df3ee4c3f6723f5fa054393f94fe956b3b3c55a3b494bb241c"
     },
     {
       "path": "files/usr/bin/campus-reset",
       "target": "/usr/bin/campus-reset",
       "mode": "755",
-      "size": 9923,
-      "sha256": "ca98e0a37c0f0ceb01b26bfb8967220b806a0333a8ec8e52a4e6b535a3bb95a5"
+      "size": 10023,
+      "sha256": "8af3aecd33e5bde6b2fdb4f1c7ddb158b881ddb5d72b2fb11308258aa0cac1ea"
     },
     {
       "path": "files/usr/bin/campus-setpass",
@@ -47,18 +61,39 @@
       "sha256": "5c2f0fa7905ab11e8505f99be20a65263808c3c2a32994acffb21645dde756db"
     },
     {
+      "path": "files/usr/bin/campus-snapshots",
+      "target": "/usr/bin/campus-snapshots",
+      "mode": "755",
+      "size": 1130,
+      "sha256": "7bf12743520ed8f71ce81265404e3c85ce364e8b04cda45e88a4a372d82668b8"
+    },
+    {
       "path": "files/usr/bin/campus-update",
       "target": "/usr/bin/campus-update",
       "mode": "755",
-      "size": 10305,
-      "sha256": "c58c6ddfd49203d484db4007e252bde2b7faf07e8e1c2a501862a71327605f0a"
+      "size": 11849,
+      "sha256": "be95b782fb6b3a3d28f35ee7fb2caaefd7a5ce16fe10a03ca4295dd1f93b2762"
     },
     {
       "path": "files/usr/bin/campus-uplink",
       "target": "/usr/bin/campus-uplink",
       "mode": "755",
-      "size": 4471,
-      "sha256": "565b9ba1dee8adc9c510e15ae5b625ac005ff8957eb3f26f122d0dc424a09e1e"
+      "size": 4722,
+      "sha256": "36131e9a71fdde6283a505e47d8fa74a422be54b637cd17d14d9f9bee89ab132"
+    },
+    {
+      "path": "files/usr/bin/campus-usage",
+      "target": "/usr/bin/campus-usage",
+      "mode": "755",
+      "size": 4381,
+      "sha256": "a992917aca33058f37f8fc8bb3e6bfcf49e5d8bba27ce73143918808bf883687"
+    },
+    {
+      "path": "files/usr/bin/campus-webcheck",
+      "target": "/usr/bin/campus-webcheck",
+      "mode": "755",
+      "size": 579,
+      "sha256": "c73f62619e1ebcc83e611d742650c4b8e72a6dcfba9f71003d05bc976e1a5246"
     },
     {
       "path": "files/usr/bin/campus-wizard",
@@ -85,15 +120,15 @@
       "path": "files/usr/share/rpcd/acl.d/luci-app-campus.json",
       "target": "/usr/share/rpcd/acl.d/luci-app-campus.json",
       "mode": "644",
-      "size": 2228,
-      "sha256": "efbb945369212f83b4b3f3875030d7051bfd83ae4c55034a71232e5824183bad"
+      "size": 2695,
+      "sha256": "77a042a60dcc32f610efcf804caf99f10094c1293a7c3bd7731845cf6d07ada8"
     },
     {
       "path": "files/www/campus/app.js",
       "target": "/www/campus/app.js",
       "mode": "644",
-      "size": 57897,
-      "sha256": "0f76a4e3371a43aa8ee6f2b8d00955460c024abd4dd4332e270bd90a26ed0b67"
+      "size": 85196,
+      "sha256": "a8a07d9d6c1b2787a1a3c0cb79ca84951c8f22fae232f87bc7605aff5f25bfe1"
     },
     {
       "path": "files/www/campus/icon-192.png",
@@ -113,22 +148,36 @@
       "path": "files/www/campus/index.html",
       "target": "/www/campus/index.html",
       "mode": "644",
-      "size": 17653,
-      "sha256": "64a452c033033d3d70b3b1fe10faf1728194a6b15671181052bc374d24d5d04a"
+      "size": 27354,
+      "sha256": "582426e47cd632a203049223294e00bf2d11e7b34a6bf23688114f5d11519fbd"
     },
     {
       "path": "files/www/campus/manifest.webmanifest",
       "target": "/www/campus/manifest.webmanifest",
       "mode": "644",
       "size": 583,
-      "sha256": "f6e1e69b64334902788ac0dff2916461d30a4ebf6746802adb2ab58ecbfedf87"
+      "sha256": "445297c36f54ffdee08a56ab211775676cc35cacfc06d5d9b43b14b7c63d0334"
     },
     {
       "path": "files/www/campus/style.css",
       "target": "/www/campus/style.css",
       "mode": "644",
-      "size": 17391,
-      "sha256": "8e3cb44b3caa79a163dcf0f7a36527e1abad07917966bb12436a6023fad6d11b"
+      "size": 35558,
+      "sha256": "1ecbca45c29d06b838f6935aae475ab04d494caf66e3b74d54174fa208e3e583"
+    },
+    {
+      "path": "files/www/campus/usage.js",
+      "target": "/www/campus/usage.js",
+      "mode": "644",
+      "size": 7791,
+      "sha256": "503ebc255ea76bef584e93ee57248f245eb77239d104dda95358dea01b8decf6"
+    },
+    {
+      "path": "files/www/cgi-bin/campus-peer",
+      "target": "/www/cgi-bin/campus-peer",
+      "mode": "755",
+      "size": 268,
+      "sha256": "87eda1c74231e6eea986201e9c75af18691bf3b82d0ccab01afe6393f599c388"
     },
     {
       "path": "files/www/index.html",
@@ -155,8 +204,8 @@
       "path": "files/www/luci-static/resources/view/campus/overview.js",
       "target": "/www/luci-static/resources/view/campus/overview.js",
       "mode": "644",
-      "size": 9231,
-      "sha256": "9aaaed842719d90ae05e948c4081bafbe31c20956f11b91c20cfd383e24bc8c4"
+      "size": 9704,
+      "sha256": "eb00594b888c449c2e35ffae274320e74cc9edd274e2848db519b4f895163ce3"
     },
     {
       "path": "files/www/luci-static/resources/view/campus/security.js",

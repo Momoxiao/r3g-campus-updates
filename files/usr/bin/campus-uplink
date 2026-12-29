@@ -49,7 +49,10 @@ uplink_stage() {
     uci set "wireless.$sta.old_metric=$(uplink_get network.wan.metric)"
     managed=1
   fi
-  if [ "$mode" = ethernet ] && [ "$managed" != 1 ]; then return 0; fi
+  if [ "$mode" = ethernet ] && [ "$managed" != 1 ]; then
+    [ -z "$sta" ] || [ -z "$(uplink_get network.wwan)" ] || { uplink_error '已有非受管无线出口，请先在高级管理中确认'; return 1; }
+    return 0
+  fi
   for z in $(uci -q show firewall | sed -n 's/^firewall\.\([^.=]*\)=zone$/\1/p'); do
     if [ "$(uplink_get "firewall.$z.name")" = wan ]; then zone="firewall.$z"; break; fi
   done
@@ -60,10 +63,11 @@ uplink_stage() {
     if [ "$(uplink_get network.wan.metric)" = 50 ]; then
       if [ -n "$prev" ]; then uci set "network.wan.metric=$prev"; else uci delete network.wan.metric; fi
     fi
-    if [ "$(uplink_get sqm.wan.interface)" = wwan ]; then
+    case "$(uplink_get sqm.wan.interface)" in wwan|phy*-sta*)
       prev=$(uplink_get "wireless.$sta.old_sqm")
-      uci set "sqm.wan.interface=${prev:-wan}"
-    fi
+      case "$prev" in ''|wwan|phy*-sta*) prev=$(uplink_get network.wan.device);; esac
+      uci set "sqm.wan.interface=${prev:-wan}" ;;
+    esac
     uci delete "wireless.$sta"
     uci delete network.wwan
     return 0

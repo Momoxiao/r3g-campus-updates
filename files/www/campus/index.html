@@ -1,19 +1,50 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b1014">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1d1f20">
 <meta name="color-scheme" content="dark"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="校园网">
-<title>校园网路由器</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1014'/%3E%3Ctext x='8' y='12' font-size='11' text-anchor='middle' fill='%23e8e8e8' font-family='monospace'%3ER%3C/text%3E%3C/svg%3E"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=1.0.2">
+<title>校园网路由器</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1014'/%3E%3Ctext x='8' y='12' font-size='11' text-anchor='middle' fill='%23e8e8e8' font-family='monospace'%3ER%3C/text%3E%3C/svg%3E"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=1.1.1">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-gauge" viewBox="0 0 24 24"><path d="M3.3 18a10 10 0 1 1 17.4 0M12 14l5-5M12 14h.01"/></symbol>
+  <symbol id="ic-devices" viewBox="0 0 24 24"><path d="M11 16H4q-2 0-2-2V6q0-2 2-2h12q2 0 2 2v1M8 16v4m-3 0h6M16 10h4q2 0 2 2v8q0 2-2 2h-4q-2 0-2-2v-8q0-2 2-2Z"/></symbol>
+  <symbol id="ic-mesh" viewBox="0 0 24 24"><path d="M6.5 10 12 5m0 14 5.5-5M8 12h8M8 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M16 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M16 4a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M13 20a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"/></symbol>
+  <symbol id="ic-sliders" viewBox="0 0 24 24"><path d="M2 5h9m4 0h7M13 3v4M2 12h4m4 0h12M8 10v4M2 19h12m4 0h4M16 17v4"/></symbol>
+  <symbol id="ic-log" viewBox="0 0 24 24"><path d="M6 17V5a2 2 0 0 0-4 0v3h4M4 3h13a2 2 0 0 1 2 2v11M6 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3H10v3a2 2 0 0 1-2 2M10 8h5m-5 4h4"/></symbol>
+  <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5m5 0A8.3 8.3 0 1 0 20 15"/></symbol>
+  <symbol id="ic-sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="ic-auto" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 0 16V4Zm4 1 1 1m2 3 1 1m0 4-1 1m-2 3-1 1"/></symbol>
+  <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></symbol>
+  <symbol id="ic-exit" viewBox="0 0 24 24"><path d="M10 4H5q-2 0-2 2v12q0 2 2 2h5m6-13 5 5-5 5m5-5H9"/></symbol>
+  <symbol id="ic-copy" viewBox="0 0 24 24"><path d="M7 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v2M11 9h8q2 0 2 2v8q0 2-2 2h-8q-2 0-2-2v-8q0-2 2-2Z"/></symbol>
+  <symbol id="ic-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="ic-arrow" viewBox="0 0 24 24"><path d="M12 3v18m-7-7 7 7 7-7"/></symbol>
+  <symbol id="ic-wifi" viewBox="0 0 24 24"><path d="M2 8q10-8 20 0M5 12q7-6 14 0M8.5 16q3.5-3 7 0M12 20v-.3"/></symbol>
+  <symbol id="ic-router" viewBox="0 0 24 24"><path d="M4 13h16q2 0 2 2v4q0 2-2 2H4q-2 0-2-2v-4q0-2 2-2ZM6 17h.1m3.9 0h.1M12 13v-3m-3-3q3-2.5 6 0M6 4q6-5 12 0"/></symbol>
+  <symbol id="ic-phone" viewBox="0 0 24 24"><path d="M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2Zm3 17h2"/></symbol>
+  <symbol id="ic-laptop" viewBox="0 0 24 24"><path d="M4 17V6q0-2 2-2h12q2 0 2 2v11M2 17h20l-1 3H3z"/></symbol>
+  <symbol id="ic-monitor" viewBox="0 0 24 24"><path d="M4 4h16q2 0 2 2v10H2V6q0-2 2-2ZM12 16v4m-4 0h8"/></symbol>
+  <symbol id="ic-lan" viewBox="0 0 24 24"><path d="M9 3h6v6H9zM3 15h6v6H3zm12 0h6v6h-6zM12 9v3m-6 3v-3h12v3"/></symbol>
+  <symbol id="ic-globe" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20m-10 10q-8-10 0-20 8 10 0 20Z"/></symbol>
+  <symbol id="ic-key" viewBox="0 0 24 24"><path d="M10 10a6 6 0 1 1 4 4l-3 3H8v3l-2 2H2v-4zM16 8h.1"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="ic-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="ic-fit" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+</svg>
 <div id="login" class="screen center">
   <form id="loginForm" class="login-box">
     <div class="login-head">
-      <div><span class="brand"><b aria-hidden="true">&gt;_</b> R3G</span><h1>校园网路由器</h1></div>
-      <pre id="sphere" class="sphere" aria-hidden="true"></pre>
+      <div class="welcome-router" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 32 32"><path d="M3 10Q16 -1 29 10"/><path d="M8 16Q16 9 24 16"/><circle cx="16" cy="22" r="2.5" fill="currentColor" stroke="none"/></svg>
+        <b></b><span class="router-face"><i></i></span>
+      </div>
+      <h1>欢迎回来</h1>
+      <p>R3G 校园网控制中心</p>
     </div>
     <label class="field" for="pw">管理密码</label>
-    <input id="pw" type="password" placeholder="初始为空可直接进入；设置后请输入管理密码" autocomplete="current-password">
+    <input id="pw" type="password" placeholder="未设置密码可直接进入" autocomplete="current-password">
     <button id="loginBtn" class="primary" type="submit">进入控制中心</button>
     <p id="loginErr" class="err" role="alert"></p>
   </form>
@@ -21,73 +52,99 @@
 
 <div id="app" class="screen hidden"><div class="shell">
 <header class="top">
-  <span class="brand"><b aria-hidden="true">&gt;_</b> R3G <span>校园网</span></span>
-  <nav class="tabs" aria-label="主导航">
-    <button data-tab="home" class="tab active" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>首页</button>
-    <button data-tab="devices" class="tab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 16H2V4h16v3M7 16v4m-3 0h7M14 10h8v11h-8z"/></svg>设备</button>
-    <button data-tab="settings" class="tab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4M7 4.5h5v5H7zM12 14.5h5v5h-5z"/></svg>设置</button>
-    <button data-tab="log" class="tab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM7 9l3 3-3 3m6 0h4"/></svg>日志</button>
+  <nav class="tabs glass" aria-label="主导航">
+    <button data-tab="home" class="tab" type="button" aria-label="首页"><svg class="icon" aria-hidden="true"><use href="#ic-gauge"/></svg><span>首页</span></button>
+    <button data-tab="devices" class="tab" type="button" aria-label="设备"><svg class="icon" aria-hidden="true"><use href="#ic-devices"/></svg><span>设备</span></button>
+    <button data-tab="topology" class="tab" type="button" aria-label="拓扑"><svg class="icon" aria-hidden="true"><use href="#ic-mesh"/></svg><span>拓扑</span></button>
+    <button data-tab="settings" class="tab" type="button" aria-label="设置"><svg class="icon" aria-hidden="true"><use href="#ic-sliders"/></svg><span>设置</span></button>
+    <button data-tab="log" class="tab" type="button" aria-label="日志"><svg class="icon" aria-hidden="true"><use href="#ic-log"/></svg><span>日志</span></button>
   </nav>
-  <div class="top-right"><span id="pill" class="pill">正在连接</span><button id="logoutBtn" class="top-action" type="button">退出</button></div>
+  <div class="tools">
+    <button type="button" id="refreshBtn" aria-label="刷新数据" title="刷新数据" class="glass"><svg class="icon" aria-hidden="true"><use href="#ic-refresh"/></svg></button>
+    <div class="themes glass" role="group" aria-label="外观"><button type="button" id="mode-light" aria-label="浅色" title="浅色" data-mode="light"><svg class="icon" aria-hidden="true"><use href="#ic-sun"/></svg></button><button type="button" id="mode-auto" aria-label="跟随系统" title="跟随系统" data-mode="auto"><svg class="icon" aria-hidden="true"><use href="#ic-auto"/></svg></button><button type="button" id="mode-dark" aria-label="深色" title="深色" data-mode="dark"><svg class="icon" aria-hidden="true"><use href="#ic-moon"/></svg></button></div>
+    <button type="button" id="logoutBtn" aria-label="退出登录" title="退出登录" class="glass"><svg class="icon" aria-hidden="true"><use href="#ic-exit"/></svg></button>
+  </div>
 </header>
 
 <main id="page-home">
   <section class="hero">
-    <div class="hero-main">
-      <h1 id="h-status" class="st-warn" aria-live="polite">正在检查…</h1>
-      <p id="h-desc">正在读取路由器状态，请稍候。</p>
-      <p class="auth-line hidden" id="authLine">校园网认证 <b id="a-auth" class="val">读取中</b></p>
+    <div class="headline"><span id="pill" class="pill">正在连接</span><strong>R3G</strong>
+      <button id="deviceLink" type="button"><span id="a-devices">—</span> 在线 <svg class="icon" aria-hidden="true"><use href="#ic-right"/></svg></button>
     </div>
-    <div id="globe" aria-hidden="true"></div>
-    <div class="hero-actions">
-      <button id="diagBtn" class="primary" type="button">网络诊断</button>
-      <button id="repairBtn" class="ghost" type="button">自动修复</button>
-      <button id="reconnectBtn" class="ghost" type="button">重新连接</button>
+    <div class="address"><h1 id="lanIp">—</h1><button type="button" id="copyIp" aria-label="复制路由器地址" title="复制路由器地址"><svg class="icon" aria-hidden="true"><use href="#ic-copy"/></svg></button></div>
+    <div class="network-meta"><button id="wifiLink" type="button"><svg class="icon" aria-hidden="true"><use href="#ic-wifi"/></svg><span id="a-wifi">—</span></button>
+      <span id="h-status" class="st-warn" aria-live="polite">正在检查…</span>
+      <span class="auth-line hidden" id="authLine">认证 <b id="a-auth" class="val">读取中</b></span>
+    </div>
+    <p id="h-desc">正在读取路由器状态，请稍候。</p>
+    <div class="rates" aria-label="实时网络数据">
+      <div class="rate" aria-label="下载速率"><svg class="icon" aria-hidden="true"><use href="#ic-arrow"/></svg><b id="a-down">—</b><small id="downUnit"></small></div>
+      <div class="rate up" aria-label="上传速率"><svg class="icon" aria-hidden="true"><use href="#ic-arrow"/></svg><b id="a-up">—</b><small id="upUnit"></small></div>
     </div>
   </section>
+  <div class="traffic"><canvas id="spark" aria-label="最近两分钟流量，蓝色向上为下载，绿色向下为上传"></canvas></div>
+  <div class="usage-strip"><span title="已采集的 IPv4 转发流量，重启后重新统计">今日流量 <b id="todayBytes">—</b></span><span title="路由器按分钟检测到的连续可达时间">连续可达 <b id="stableTime">—</b></span></div>
+  <section id="homeDevices" aria-label="在线设备"></section>
   <section id="diagBox" class="diag hidden" aria-live="polite"></section>
 
   <section class="health" aria-label="网络链路">
     <button type="button" class="section-toggle" id="healthToggle" aria-expanded="false" aria-controls="healthChecks">网络链路<span>详情</span></button>
     <div id="healthChecks"><p class="health-loading">正在读取链路状态…</p></div>
-  </section>
-
-  <section class="answers" aria-label="实时网络数据">
-    <div><span><i aria-hidden="true">↓</i> 下载速率</span><b id="a-down">—</b><pre id="spark" class="spark" aria-hidden="true"></pre></div>
-    <div><span><i aria-hidden="true">↑</i> 上传速率</span><b id="a-up">—</b></div>
-    <button type="button" id="deviceLink"><span>在线设备</span><b id="a-devices">—</b></button>
-    <button type="button" id="wifiLink"><span>Wi-Fi 名称</span><b id="a-wifi">—</b></button>
+    <div class="hero-actions">
+      <button id="diagBtn" class="ghost" type="button">网络诊断</button>
+      <button id="repairBtn" class="ghost" type="button">自动修复</button>
+      <button id="reconnectBtn" class="ghost" type="button">重新连接</button>
+    </div>
   </section>
 
   <section class="foot">
-    <details open id="routerInfo"><summary class="section-toggle">路由器信息</summary><div class="info">
+    <details id="routerInfo"><summary class="section-toggle">路由器信息</summary><div class="info">
       <div class="row"><span>型号</span><b id="i-model">—</b></div>
       <div class="row"><span>已运行</span><b id="i-uptime">—</b></div>
       <div class="row"><span>系统版本</span><b id="i-version">—</b></div>
       <div class="row"><span>内存占用</span><b id="i-mem">—</b></div>
       <div class="row"><span>运行负载</span><b id="i-load">—</b></div>
     </div></details>
-    <div class="foot-foot"><p class="hint" id="h-updated">正在同步</p><button id="refreshBtn" class="link-inline" type="button">重新检查</button></div>
+    <div class="foot-foot"><p class="hint" id="h-updated">正在同步</p></div>
   </section>
 </main>
 
 <main id="page-devices" class="hidden">
   <div class="page-head"><h1>连接的设备</h1><p id="d-count">正在读取…</p></div>
   <ul id="deviceList" class="devices"></ul>
-  <p class="hint">只显示正在使用网络的设备。看不到某台设备时，确认它已连上 Wi-Fi 再刷新。</p>
+  <details class="history"><summary class="section-toggle" id="historyTitle">历史记录</summary><div id="historyList"></div></details>
+  <p class="hint">流量仅统计已识别设备的 IPv4 转发，重启后重新采集。历史记录不代表设备在线。</p>
+</main>
+
+<main id="page-topology" class="hidden">
+  <div class="page-head"><h1>网络拓扑</h1><p id="mapCount">正在读取…</p></div>
+  <div id="mapWindow"><div id="mapScene"></div></div>
+  <div class="map-footer">
+    <div class="legend"><span>无线</span><span>有线</span></div>
+    <div class="zoom glass"><button type="button" id="zoomOut" aria-label="缩小" title="缩小"><svg class="icon" aria-hidden="true"><use href="#ic-minus"/></svg></button><button type="button" id="zoomIn" aria-label="放大" title="放大"><svg class="icon" aria-hidden="true"><use href="#ic-plus"/></svg></button><button type="button" id="fitMap" aria-label="居中显示" title="居中显示"><svg class="icon" aria-hidden="true"><use href="#ic-fit"/></svg></button></div>
+  </div>
 </main>
 
 <main id="page-log" class="hidden">
   <div class="page-head"><h1>状态日志</h1><p>认证服务记录和后台操作记录。日志保存在路由器内存中，重启后会清空。</p></div>
   <div class="log-actions"><button id="logRefreshBtn" class="ghost" type="button">刷新日志</button><span class="hint" id="logUpdated"></span></div>
-  <section class="log-block"><h2>校园网认证</h2><pre id="authLog" class="log-text">正在读取…</pre></section>
-  <section class="log-block"><h2>后台操作</h2><pre id="opLog" class="log-text">正在读取…</pre></section>
+  <section class="log-block"><h2>网络事件</h2><ol id="timeline"></ol></section>
+  <details id="rawLogs"><summary class="section-toggle">原始日志</summary>
+  <section class="log-block"><h2><svg class="icon" aria-hidden="true"><use href="#ic-log"/></svg>校园网认证</h2><pre id="authLog" class="log-text">正在读取…</pre></section>
+  <section class="log-block"><h2><svg class="icon" aria-hidden="true"><use href="#ic-log"/></svg>后台操作</h2><pre id="opLog" class="log-text">正在读取…</pre></section></details>
 </main>
 
 <main id="page-settings" class="hidden">
-  <div class="page-head"><h1>设置</h1><p>切换页面会保留修改。保存后网络可能短暂断开。</p></div>
+  <div class="page-head"><h1>设置</h1></div>
+  <nav class="route" aria-label="设置快捷入口">
+    <canvas id="routeFlow" aria-hidden="true"></canvas>
+    <button data-field="f-wifi" type="button"><i><svg class="icon" aria-hidden="true"><use href="#ic-wifi"/></svg></i><span id="wifiState">Wi-Fi</span></button>
+    <button data-field="f-isolate" type="button"><i class="hub"><svg class="icon" aria-hidden="true"><use href="#ic-router"/></svg></i>R3G</button>
+    <button data-field="f-uplink-mode" type="button"><i><svg class="icon" aria-hidden="true"><use href="#ic-globe"/></svg></i><span id="upstream">上游网络</span></button>
+    <button data-field="f-user" type="button"><i><svg class="icon" aria-hidden="true"><use href="#ic-key"/></svg></i>校园认证</button>
+  </nav>
   <form id="settingsForm"><fieldset id="settingsFields" disabled>
-    <section class="group"><h2>Wi-Fi</h2>
+    <section class="group"><h2><svg class="icon" aria-hidden="true"><use href="#ic-wifi"/></svg>Wi-Fi</h2>
       <label class="switch-row"><span>开启 Wi-Fi<small>关闭后，所有手机和电脑都会断开无线网络。</small></span><input id="f-wifi" type="checkbox"></label>
       <label class="switch-row"><span>同时开启 5 GHz 频段<small>5 GHz 速度更快，但穿墙能力弱；只支持 2.4 GHz 的旧设备不受影响。</small></span><input id="f-band5" type="checkbox"></label>
       <div class="field"><label for="f-ssid">Wi-Fi 名称</label><span class="help-tip" id="help-f-ssid" tabindex="0" role="note" aria-label="帮助：手机搜索无线网络时看到的名字，建议用容易辨认的名称。" data-tip="手机搜索无线网络时看到的名字，建议用容易辨认的名称。">?</span></div>
@@ -96,8 +153,8 @@
       <input id="f-wkey" type="password" minlength="8" maxlength="63" required autocomplete="new-password" aria-describedby="help-f-wkey">
       <p class="hint left">至少 8 位。修改后，手机和电脑需要重新连接一次。</p>
     </section>
-    <section class="group"><h2>校园 Wi-Fi 上游</h2>
-      <p class="hint left">路由器会先连接学校 Wi-Fi，再自动进行深澜认证。学校的 HQXY-LG 是开放网络，不需要填写 Wi-Fi 密码。</p>
+    <section class="group"><h2><svg class="icon" aria-hidden="true"><use href="#ic-globe"/></svg>上游网络</h2>
+      <p class="hint left">可通过网线或校园 Wi-Fi 上网。HQXY-LG 无需 Wi-Fi 密码。</p>
       <div class="field"><label for="f-uplink-mode">上网方式</label></div>
       <select id="f-uplink-mode"><option value="wifi">无线连接校园 Wi-Fi</option><option value="ethernet">有线 WAN 口</option></select>
       <div id="uplinkWifiFields">
@@ -108,26 +165,30 @@
       </div>
       <p class="hint left">保存后会短暂断网。上游断线时，路由器会自动重新获取地址并重新认证。</p>
     </section>
-    <section class="group"><h2>校园网账号</h2>
+    <section class="group"><h2><svg class="icon" aria-hidden="true"><use href="#ic-key"/></svg>校园网账号</h2>
       <p class="hint left">学校要求登录账号才能上网。网络正常时可以不改。</p>
       <div class="field"><label for="f-user">账号</label><span class="help-tip" id="help-f-user" tabindex="0" role="note" aria-label="帮助：学校发给你的上网账号，通常是学号或手机号。" data-tip="学校发给你的上网账号，通常是学号或手机号。">?</span></div>
       <input id="f-user" type="text" placeholder="学号或手机号" autocomplete="username" aria-describedby="help-f-user">
       <div class="field"><label for="f-pass">密码</label><span class="help-tip" id="help-f-pass" tabindex="0" role="note" aria-label="帮助：校园网账号的密码，用于自动登录。" data-tip="校园网账号的密码，用于自动登录。">?</span></div>
       <input id="f-pass" type="password" placeholder="校园网密码" autocomplete="current-password" aria-describedby="help-f-pass">
       <label class="switch-row"><span>断线自动重连<small>网络断开后自动重新登录。</small></span><input id="f-enable" type="checkbox"></label>
+      <label class="field" for="f-interval">登录状态检查间隔</label>
+      <select id="f-interval"><option value="30">30 秒（推荐）</option><option value="60">1 分钟</option><option value="120">2 分钟</option><option value="300">5 分钟</option><option value="600">10 分钟</option></select>
     </section>
-    <section class="group"><h2>进阶设置</h2>
+    <section class="group"><h2><svg class="icon" aria-hidden="true"><use href="#ic-sliders"/></svg>进阶设置</h2>
       <p class="hint left">下面几项保持默认就能正常用，遇到问题再改。</p>
       <label class="switch-row"><span>允许设备互相访问<small>投屏、共享打印机需要打开；关闭后设备之间更隔离。</small></span><input id="f-isolate" type="checkbox"></label>
       <label class="switch-row"><span>网络加速<small>多人同时用网时减少卡顿，最高速度会略降一点。</small></span><input id="f-sqm" type="checkbox"></label>
-      <label class="switch-row"><span>每天凌晨自动重启<small>凌晨 4 点重启一次，长期运行更稳定；重启会断网约 1 分钟。</small></span><input id="f-autoreboot" type="checkbox"></label>
+      <label class="switch-row"><span>定时重启<small>有持续流量时延后，繁忙超过半小时则跳过。</small></span><input id="f-autoreboot" type="checkbox"></label>
+      <div id="scheduleFields" class="split-fields"><select aria-label="重启频率" id="f-period"><option value="daily">每天</option><option value="weekly">每周日</option></select><input aria-label="重启时间（路由器当地时间）" type="time" id="f-at" value="04:00"></div>
     </section>
-    <section class="group"><h2>更多</h2>
+    <section class="group"><h2><svg class="icon" aria-hidden="true"><use href="#ic-devices"/></svg>更多</h2>
       <button type="button" class="link-row" id="toWizard"><span>首次向导<small>带你一步步设置管理密码、Wi-Fi 和校园网账号</small></span><b>打开</b></button>
-      <button type="button" class="link-row" id="updateBtn"><span>检查更新<small>从 GitHub 获取最新版控制中心与设备脚本</small></span><b id="updateBadge">检查</b></button>
+      <button type="button" class="link-row" id="snapshotsBtn"><span>后台快照<small>查看、保留或清理旧版本的页面和脚本</small></span><b>管理</b></button>
+      <button type="button" class="link-row" id="updateBtn"><span>检查更新<small>控制中心<span data-ui-version></span> · 不更新固件</small></span><b id="updateBadge">检查</b></button>
       <a class="link-row" href="/cgi-bin/luci/admin/campus/network" target="_blank" rel="noopener"><span>网络加速与防检测<small>SQM 带宽、UA2F 等详细设置</small></span><b>打开</b></a>
       <a class="link-row" href="/cgi-bin/luci/admin/status/overview" target="_blank" rel="noopener"><span>高级管理<small>端口转发、VPN、防火墙等专业功能，进入 OpenWrt 原生界面</small></span><b>打开</b></a>
-      <a class="link-row" href="#devices" id="toDevices"><span>查看连接的设备<small>谁在用这个 Wi-Fi</small></span><b>查看</b></a>
+      <a class="link-row" href="#devices" id="toDevices"><span>查看连接的设备<small>查看 Wi-Fi 和有线连接</small></span><b>查看</b></a>
       <button type="button" class="link-row danger" id="factoryResetBtn"><span>恢复出厂设置<small>清空校园网账号、Wi-Fi 名称和密码、管理密码等设置，回到首次刷机后的初始状态</small></span><b>重置</b></button>
     </section>
   </fieldset></form>
@@ -180,12 +241,30 @@
   <div class="wz-card">
     <div class="wz-head"><span>在线更新</span><button type="button" id="upClose" class="wz-close">关闭</button></div>
     <h2 id="upTitle">检查更新</h2>
-    <p class="wz-intro" id="upIntro">从 GitHub 获取最新版控制中心与设备脚本。更新不会改动 Wi-Fi、校园网账号和固件。</p>
+    <p class="wz-intro" id="upIntro">只更新控制中心，不改动固件、Wi-Fi 设置和校园网账号。</p>
     <div class="update-meta" id="upMeta">当前版本：读取中…</div>
     <div class="update-notes hidden" id="upNotes"></div>
+    <progress id="updateProgress" class="hidden" aria-label="更新进度"></progress>
     <div class="wz-status" id="upStatus" role="status"></div>
     <div class="wz-foot"><button type="button" id="upCancel" class="ghost">关闭</button><button type="button" id="upApply" class="primary" disabled>安装更新</button></div>
   </div>
 </div>
-<script src="app.js?v=1.0.2"></script>
+<dialog id="snapshotSheet" aria-labelledby="snapshotTitle">
+  <div class="wz-head"><h2 id="snapshotTitle">后台快照</h2><button type="button" class="wz-close" id="snapClose">关闭</button></div>
+  <p class="hint">仅含受管页面及脚本，不含网络配置。清理时保留最近 5 份完整快照、手动保留的快照及校验异常的目录。</p>
+  <div id="snapshotList"></div><p id="snapStatus" role="status" class="hint"></p>
+  <button type="button" class="ghost" id="snapPrune" disabled>清理旧快照</button>
+</dialog>
+<dialog id="clientSheet" aria-labelledby="clientTitle">
+  <form id="clientForm">
+    <div class="wz-head"><h2 id="clientTitle">设备详情</h2><button type="button" id="clientClose" class="wz-close">关闭</button></div>
+    <div id="clientFacts"></div>
+    <label for="clientName" class="field">设备备注 · 留空恢复原名</label><input id="clientName" type="text" maxlength="32" autocomplete="off">
+    <div class="split-fields"><label>下载上限 · Mbps<input id="limitDown" type="number" min="0" max="1000" step="1" placeholder="不限"></label><label>上传上限 · Mbps<input id="limitUp" type="number" min="0" max="1000" step="1" placeholder="不限"></label></div>
+    <p class="hint">仅限 IPv4 转发。填 0 或留空不限速；地址变化后约一分钟同步。</p>
+    <p class="err" role="status" id="clientError"></p><button id="clientSave" type="submit" class="primary">保存到路由器</button>
+  </form>
+</dialog>
+<script src="usage.js?v=1.1.1"></script>
+<script src="app.js?v=1.1.1"></script>
 </body></html>

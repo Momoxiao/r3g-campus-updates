@@ -124,6 +124,12 @@
 				"/usr/bin/campus-apply *": [
 					"exec"
 				],
+				"/usr/bin/campus-clients": [
+					"exec"
+				],
+				"/usr/bin/campus-webcheck": [
+					"exec"
+				],
 				"/usr/bin/campus-repair": [
 					"exec"
 				],
@@ -140,6 +146,24 @@
 					"exec"
 				],
 				"/usr/bin/campus-update *": [
+					"exec"
+				],
+				"/usr/bin/campus-usage read": [
+					"exec"
+				],
+				"/usr/bin/campus-usage set *": [
+					"exec"
+				],
+				"/usr/bin/campus-snapshots list": [
+					"exec"
+				],
+				"/usr/bin/campus-snapshots pin *": [
+					"exec"
+				],
+				"/usr/bin/campus-snapshots unpin *": [
+					"exec"
+				],
+				"/usr/bin/campus-snapshots prune 5 CONFIRM": [
 					"exec"
 				]
 			}

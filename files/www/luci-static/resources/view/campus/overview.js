@@ -43,8 +43,8 @@ function serviceRunning(name) {
 	});
 }
 
-function parseAuthLog(text, nowMs) {
-	/* 与 PWA 一致：日志时间是 UTC，最近 20 分钟内的结果才算当前。 */
+function parseAuthLog(text, nowMs, interval) {
+	/* 与 PWA 一致：日志时间是 UTC，最多保留四个检查周期，未知间隔时沿用 20 分钟。 */
 	const now = typeof nowMs === 'number' ? nowMs : Date.now();
 	const lines = String(text || '').split('\n');
 	let lastOk = null, lastFail = null;
@@ -52,14 +52,15 @@ function parseAuthLog(text, nowMs) {
 		const tm = lines[i].match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/);
 		const ts = tm ? Date.parse(tm[1].replace(' ', 'T') + 'Z') : null;
 		if (!Number.isFinite(ts)) continue;
-		if (lines[i].indexOf('已登录') >= 0) lastOk = ts;
-		if (/登录失败|认证失败|密码错误|login failed/i.test(lines[i]) ||
+		if (/已登录|登录成功/.test(lines[i])) { lastOk = ts; lastFail = null; }
+		if (/未登录|登录失败|认证失败|密码错误|login failed/i.test(lines[i]) ||
 		    /"error"\s*:\s*"(?!ok)[^"]*"/.test(lines[i])) lastFail = ts;
 	}
 	if ((lastOk !== null && lastOk > now) || (lastFail !== null && lastFail > now))
 		return { state: 'unknown', text: '认证日志时间超前，请核对设备时间' };
-	const fresh = function(ts) { return ts !== null && ts <= now && now - ts < 20 * 60 * 1000; };
-	if (fresh(lastFail) && (lastOk === null || lastFail > lastOk))
+	const maxAge = interval > 0 ? Math.min(1200, 4 * interval) : 1200;
+	const fresh = function(ts) { return ts !== null && ts <= now && now - ts < maxAge * 1000; };
+	if (fresh(lastFail) && (lastOk === null || lastFail >= lastOk))
 		return { state: 'fail', text: '最近一次认证失败' };
 	if (fresh(lastOk)) return { state: 'ok', text: '最近一次认证成功' };
 	if (lastOk !== null) {
@@ -71,14 +72,17 @@ function parseAuthLog(text, nowMs) {
 
 function defaultIface(dump) {
 	const list = (dump && dump.interface) || [];
-	for (let i = 0; i < list.length; i++) {
-		const it = list[i];
-		if (it.up && (it.route || []).some(function(r) {
-			return r.target === '0.0.0.0' && r.mask === 0;
-		}))
-			return it;
+	let selected = null, metric = Infinity;
+	for (const it of list) {
+		if (!it.up) continue;
+		for (const r of it.route || []) {
+			const cost = Number(r.metric ?? it.metric ?? 0);
+			if (r.target === '0.0.0.0' && Number(r.mask) === 0 && !r.table && cost < metric) {
+				selected = it; metric = cost;
+			}
+		}
 	}
-	return null;
+	return selected;
 }
 
 return view.extend({
@@ -153,10 +157,12 @@ return view.extend({
 			return Promise.all([
 				serviceRunning('bitsrunlogin-go'),
 				L.resolveDefault(callNetworkDump(), {}),
-				L.resolveDefault(fs.exec('/usr/bin/tail', [ '-n', '120', AUTH_LOG ]), { stdout: '' })
+				L.resolveDefault(fs.exec('/usr/bin/tail', [ '-n', '120', AUTH_LOG ]), { stdout: '' }),
+				L.resolveDefault(fs.exec('/bin/date', [ '+%s' ]), { stdout: '' })
 			]).then(function(res) {
 				const running = res[0], dump = res[1], logRes = res[2] || {};
-				const it = defaultIface(dump), auth = parseAuthLog(logRes.stdout, Date.now());
+				const now = Number(res[3].stdout) * 1000 || Date.now();
+				const it = defaultIface(dump), auth = parseAuthLog(logRes.stdout, now, uci.get('bitsrunlogin-go', 'config', 'duration'));
 				const account = uci.get('bitsrunlogin-go', 'config', 'username') || _('未填写');
 				let level = 'warn', head = _('认证状态待确认'), desc = _('可点击「立即重新认证」后查看结果。');
 
@@ -171,7 +177,7 @@ return view.extend({
 					desc = _('账号或密码可能不对。请检查下方账号设置，然后点「立即重新认证」。');
 				} else if (auth.state === 'ok') {
 					level = 'ok'; head = _('校园网已登录');
-					desc = _('认证有效，连接设备可以正常上网。');
+					desc = _('认证服务报告已登录。实际网页访问情况请在控制中心查看。');
 				} else {
 					level = 'warn'; head = _('已连接上游，认证待确认');
 					const ip = ((it['ipv4-address'] || [{}])[0] || {}).address || '';

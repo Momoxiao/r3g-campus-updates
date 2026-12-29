@@ -84,22 +84,28 @@ do_check() {
   fi
 }
 
-restore_backup() {
-  if [ -d "$BACKUP" ]; then
-    find "$BACKUP" -type f 2>/dev/null | while IFS= read -r f; do
-      rel=${f#"$BACKUP"}
-      t="$ROOT$rel"
-      mkdir -p "$(dirname "$t")" 2>/dev/null || true
-      # 直接按备份文件自己的权限还原；路由器上没有 stat，不能依赖 stat 取模式。
-      rm -f "$t" 2>/dev/null || true
-      cp -p "$f" "$t" 2>/dev/null || cp "$f" "$t" 2>/dev/null || true
-    done
-  fi
-  if [ -f "$STATE_DIR/newfiles" ]; then
-    while IFS= read -r rel; do [ -n "$rel" ] && rm -f "$ROOT$rel" 2>/dev/null || true; done < "$STATE_DIR/newfiles"
-  fi
-  if [ -f "$BVER" ]; then cp "$BVER" "$VERSION_FILE" 2>/dev/null || true; else rm -f "$VERSION_FILE" 2>/dev/null || true; fi
+restore_file() {
+  src=$1 dest=$2
+  mkdir -p "$(dirname "$dest")" && cp -p "$src" "$dest.restore.$$" &&
+    cmp -s "$src" "$dest.restore.$$" && mv "$dest.restore.$$" "$dest" && cmp -s "$src" "$dest"
 }
+restore_backup() {
+  [ -d "$BACKUP" ] && [ -f "$STATE_DIR/newfiles" ] || return 1
+  if [ -f "$STATE_DIR/backup.sha256" ]; then
+    (cd "$STATE_DIR" && sha256sum -c backup.sha256 >/dev/null) || return 1
+  fi
+  find "$BACKUP" -type f > "$STATE_DIR/restore.list" || return 1
+  while IFS= read -r f; do
+    restore_file "$f" "$ROOT${f#"$BACKUP"}" || return 1
+  done < "$STATE_DIR/restore.list"
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    rm -f "$ROOT$rel" && [ ! -e "$ROOT$rel" ] || return 1
+  done < "$STATE_DIR/newfiles"
+  if [ -f "$BVER" ]; then restore_file "$BVER" "$VERSION_FILE"; else rm -f "$VERSION_FILE"; fi
+}
+recover() { restore_backup || fail '恢复未完成，备份已保留，请勿重复安装'; }
+progress() { printf 'phase=%s\nstep=%s\ntotal=%s\n' "$1" "${2:-0}" "${3:-0}" > "$PROGRESS.tmp" && mv "$PROGRESS.tmp" "$PROGRESS"; }
 
 do_apply() {
   cur=$(current_version)
@@ -123,6 +129,7 @@ do_apply() {
   [ -z "$(sort "$STATE_DIR/targets" | uniq -d)" ] || fail '更新清单包含重复目标'
   i=1
   while [ "$i" -le "$n" ]; do
+    progress download "$i" "$n"
     path=$(sed -n "${i}p" "$STATE_DIR/paths" | tr -d '\r')
     target=$(sed -n "${i}p" "$STATE_DIR/targets" | tr -d '\r')
     sha=$(sed -n "${i}p" "$STATE_DIR/shas" | tr -d '\r' | tr 'A-F' 'a-f')
@@ -130,7 +137,7 @@ do_apply() {
     case "$path" in files/*) ;; *) fail "非法源路径：$path" ;; esac
     case "$path" in *..*) fail "非法源路径：$path" ;; esac
     case "$target" in
-      /www/campus/*|/usr/bin/campus-*|/etc/hotplug.d/iface/95-campus|/www/index.html|/www/luci-static/resources/view/campus/*|/usr/lib/lua/luci/view/campus/*|/usr/share/luci/menu.d/luci-app-campus.json|/usr/share/rpcd/acl.d/luci-app-campus.json) ;;
+      /www/cgi-bin/campus-peer|/www/campus/*|/usr/bin/campus-*|/etc/hotplug.d/iface/95-campus|/www/index.html|/www/luci-static/resources/view/campus/*|/usr/lib/lua/luci/view/campus/*|/usr/share/luci/menu.d/luci-app-campus.json|/usr/share/rpcd/acl.d/luci-app-campus.json) ;;
       *) fail "目标路径不在允许范围：$target" ;;
     esac
     case "$target" in *..*) fail "非法目标路径：$target" ;; esac
@@ -143,46 +150,55 @@ do_apply() {
     actual=$(sha256sum "$dest" | awk '{print $1}' | tr 'A-F' 'a-f')
     [ "$actual" = "$sha" ] || fail "校验失败：$target"
     case "$target" in
-      /usr/bin/campus-*|/etc/hotplug.d/iface/95-campus) sh -n "$dest" 2>/dev/null || fail "脚本语法检查失败：$target" ;;
+      /www/cgi-bin/campus-peer|/usr/bin/campus-*|/etc/hotplug.d/iface/95-campus) sh -n "$dest" 2>/dev/null || fail "脚本语法检查失败：$target" ;;
       *.json|*.webmanifest) jsonfilter -i "$dest" -e '@' >/dev/null 2>&1 || fail "JSON 格式检查失败：$target" ;;
     esac
     i=$((i + 1))
   done
 
-  rm -rf "$BACKUP" "$BVER"
-  mkdir -p "$BACKUP" || fail '无法创建备份目录'
-  if [ -f "$VERSION_FILE" ]; then cp "$VERSION_FILE" "$BVER" 2>/dev/null || true; fi
-  : > "$STATE_DIR/newfiles"
+  # 全部备份成功后才替换上一份恢复点。
+  pending="$STATE_DIR/pending"
+  rm -rf "$pending"
+  mkdir -p "$pending/backup" || fail '无法创建备份目录'
+  if [ -f "$VERSION_FILE" ]; then cp "$VERSION_FILE" "$pending/backup.version" || fail 版本备份失败; fi
+  : > "$pending/newfiles"
   i=1
   while [ "$i" -le "$n" ]; do
     target=$(sed -n "${i}p" "$STATE_DIR/targets" | tr -d '\r')
     tpath="$ROOT$target"
     if [ -e "$tpath" ]; then
-      mkdir -p "$BACKUP$(dirname "$target")" || fail "无法创建备份目录：$target"
-      cp -p "$tpath" "$BACKUP$target" || fail "备份失败：$target"
+      mkdir -p "$pending/backup$(dirname "$target")" || fail "无法创建备份目录：$target"
+      cp -p "$tpath" "$pending/backup$target" || fail "备份失败：$target"
     else
-      printf '%s\n' "$target" >> "$STATE_DIR/newfiles"
+      printf '%s\n' "$target" >> "$pending/newfiles"
     fi
     i=$((i + 1))
   done
 
+  (cd "$pending" && find . -type f > ../backup.paths && while read -r file; do sha256sum "$file" || exit 1; done < ../backup.paths > backup.sha256 && sha256sum -c backup.sha256 >/dev/null) || fail '备份校验失败'
+  rm -rf "$BACKUP" "$BVER" "$STATE_DIR/backup.sha256" "$STATE_DIR/newfiles" || fail '无法准备备份'
+  mv "$pending"/* "$STATE_DIR/" || fail '无法保存完整备份'
   i=1
   while [ "$i" -le "$n" ]; do
     target=$(sed -n "${i}p" "$STATE_DIR/targets" | tr -d '\r')
     mode=$(sed -n "${i}p" "$STATE_DIR/modes" | tr -d '\r')
     tpath="$ROOT$target"
+    progress install "$i" "$n"
     tmp="$tpath.tmp.$$"
-    if ! mkdir -p "$(dirname "$tpath")" 2>/dev/null || ! cp "$STAGE$target" "$tmp" 2>/dev/null || ! chmod "$mode" "$tmp" 2>/dev/null || ! mv "$tmp" "$tpath" 2>/dev/null; then
+    if ! mkdir -p "$(dirname "$tpath")" 2>/dev/null || ! cp "$STAGE$target" "$tmp" 2>/dev/null || ! chmod "$mode" "$tmp" 2>/dev/null || ! mv "$tmp" "$tpath" 2>/dev/null || ! cmp -s "$STAGE$target" "$tpath"; then
       rm -f "$tmp" 2>/dev/null || true
-      restore_backup
+      recover
       fail "写入失败，已回滚：$target"
     fi
     i=$((i + 1))
   done
   if ! printf '%s\n' "$latest" > "$VERSION_FILE.tmp" 2>/dev/null || ! mv "$VERSION_FILE.tmp" "$VERSION_FILE" 2>/dev/null; then
     rm -f "$VERSION_FILE.tmp" 2>/dev/null || true
-    restore_backup
+    recover
     fail '写入版本号失败，已回滚'
+  fi
+  if [ -x "$ROOT/usr/bin/campus-monitor" ] && [ -x "$ROOT/usr/bin/campus-autoreboot" ]; then
+    "$ROOT/usr/bin/campus-autoreboot" install >/dev/null || { recover; fail '维护任务安装失败，已回滚'; }
   fi
   cp "$MANIFEST" "$STATE_DIR/installed.json" 2>/dev/null || true
   printf '%s %s\n' "$latest" "$(date '+%Y-%m-%d %H:%M:%S')" > "$STATE_DIR/last"
@@ -196,15 +212,23 @@ do_rollback() {
   [ -d "$BACKUP" ] || fail '没有可回滚的备份'
   cur=$(current_version)
   old=$(tr -d ' \r\n' < "$BVER" 2>/dev/null || true)
-  restore_backup
-  rm -rf "$BACKUP" "$BVER" "$STATE_DIR/newfiles"
+  recover
+  rm -rf "$BACKUP" "$BVER" "$STATE_DIR/newfiles" "$STATE_DIR/backup.sha256"
   printf '%s %s\n' "${old:-unknown}" "$(date '+%Y-%m-%d %H:%M:%S')" > "$STATE_DIR/last"
   note "已回滚 $cur -> ${old:-unknown}"
   kv ok 1; kv rolled_back 1; kv version "${old:-unknown}"; kv previous "$cur"
 }
 
+PROGRESS="${TMPDIR:-/tmp}/campus-update-progress"
+if [ "${1:-status}" != status ]; then
+  if command -v flock >/dev/null; then
+    exec 9>"$STATE_DIR/lock"; flock -n 9 || { echo 'error=已有更新任务'; exit 1; }
+  fi
+  progress prepare
+  trap 'rm -f "$PROGRESS"' EXIT
+fi
 case "${1:-status}" in
-  status) do_status ;;
+  status) do_status; if [ -f "$PROGRESS" ]; then cat "$PROGRESS"; fi ;;
   check) do_check ;;
   apply) do_apply ;;
   rollback) do_rollback ;;
