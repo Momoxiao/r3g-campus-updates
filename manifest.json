@@ -1,8 +1,8 @@
 {
-  "version": "1.0.1",
-  "tag": "v1.0.1",
-  "notes": "修复部分网络下 PNG 资源下载失败：改用 jsDelivr Gcore 节点并保留回退",
-  "releasedAt": "2026-12-29T10:03:33Z",
+  "version": "1.0.2",
+  "tag": "v1.0.2",
+  "notes": "修复回滚后脚本丢失可执行位（路由器无 stat 导致权限回退为 644）",
+  "releasedAt": "2026-12-29T10:13:04Z",
   "files": [
     {
       "path": "files/etc/hotplug.d/iface/95-campus",
@@ -50,8 +50,8 @@
       "path": "files/usr/bin/campus-update",
       "target": "/usr/bin/campus-update",
       "mode": "755",
-      "size": 10317,
-      "sha256": "223f00b82d2108bf016e3c3639ea56801624e4a5137bd72cdbdedace240ade48"
+      "size": 10305,
+      "sha256": "c58c6ddfd49203d484db4007e252bde2b7faf07e8e1c2a501862a71327605f0a"
     },
     {
       "path": "files/usr/bin/campus-uplink",
@@ -114,7 +114,7 @@
       "target": "/www/campus/index.html",
       "mode": "644",
       "size": 17653,
-      "sha256": "da8fc131e833f64d1742efce29b578efb6963b7fc42e8895a06537def80fade6"
+      "sha256": "64a452c033033d3d70b3b1fe10faf1728194a6b15671181052bc374d24d5d04a"
     },
     {
       "path": "files/www/campus/manifest.webmanifest",

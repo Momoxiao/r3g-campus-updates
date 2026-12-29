@@ -90,7 +90,9 @@ restore_backup() {
       rel=${f#"$BACKUP"}
       t="$ROOT$rel"
       mkdir -p "$(dirname "$t")" 2>/dev/null || true
-      if cp "$f" "$t" 2>/dev/null; then tmode=$(stat -c %a "$f" 2>/dev/null || echo 644); chmod "$tmode" "$t" 2>/dev/null || true; else cp -p "$f" "$t" 2>/dev/null || true; fi
+      # 直接按备份文件自己的权限还原；路由器上没有 stat，不能依赖 stat 取模式。
+      rm -f "$t" 2>/dev/null || true
+      cp -p "$f" "$t" 2>/dev/null || cp "$f" "$t" 2>/dev/null || true
     done
   fi
   if [ -f "$STATE_DIR/newfiles" ]; then
@@ -158,7 +160,6 @@ do_apply() {
     if [ -e "$tpath" ]; then
       mkdir -p "$BACKUP$(dirname "$target")" || fail "无法创建备份目录：$target"
       cp -p "$tpath" "$BACKUP$target" || fail "备份失败：$target"
-      chmod u+w "$BACKUP$target" 2>/dev/null || true
     else
       printf '%s\n' "$target" >> "$STATE_DIR/newfiles"
     fi
