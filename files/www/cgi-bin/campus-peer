@@ -1,0 +1,5 @@
+#!/bin/sh
+# Only the address of the caller as observed by uhttpd; do not trust forwarded headers.
+printf 'Content-Type: text/plain\r\nCache-Control: no-store\r\n\r\n'
+case "${REMOTE_ADDR:-}" in ''|*[!0-9a-fA-F.:]*) exit 0;; esac
+printf '%s\n' "${REMOTE_ADDR#::ffff:}"

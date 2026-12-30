@@ -1,0 +1,46 @@
+#!/bin/sh
+# Private helper: campus-monitor holds the apply lock and enforces the repair budget.
+set -eu
+umask 077
+[ "${1:-}" = rotate ] || exit 2
+skip=${2:-0}
+case "$skip" in 0|1|2|3) ;; *) exit 2 ;; esac
+cfg=bitsrunlogin-go.config
+get(){ uci -q get "$cfg.$1" 2>/dev/null || :; }
+[ "$(get enabled)" = 1 ] || { echo disabled; exit 0; }
+changes=$(uci -q changes bitsrunlogin-go) || exit 1
+[ -z "$changes" ] || { echo busy; exit 0; }
+active=$(get campus_pool_active)
+case "$active" in 1|2|3) ;; *) echo no-alternative; exit 0 ;; esac
+old_user=$(get username); old_pass=$(get password)
+# Never overwrite credentials changed separately in LuCI or use an incomplete pool.
+[ -n "$old_user" ] && [ -n "$old_pass" ] &&
+  [ "$(get campus_pool${active}_username)" = "$old_user" ] &&
+  [ "$(get campus_pool${active}_password)" = "$old_pass" ] || { echo unmanaged; exit 0; }
+for step in 1 2; do
+  slot=$(((active + step - 1) % 3 + 1))
+  user=$(get campus_pool${slot}_username); pass=$(get campus_pool${slot}_password)
+  if [ "$slot" != "$skip" ] && [ -n "$user" ] && [ -n "$pass" ] && [ "$user" != "$old_user" ]; then break; fi
+  slot=0
+done
+[ "$slot" != 0 ] || { echo no-alternative; exit 0; }
+set_active(){
+  uci set "$cfg.username=$1" && uci set "$cfg.password=$2" &&
+    uci set "$cfg.campus_pool_active=$3" && uci commit bitsrunlogin-go &&
+    [ "$(get username)" = "$1" ] && [ "$(get password)" = "$2" ] && [ "$(get campus_pool_active)" = "$3" ]
+}
+restart(){
+  /etc/init.d/bitsrunlogin-go restart 8>&- 9>&- >/dev/null 2>&1 || return 1
+  sleep 2
+  /etc/init.d/bitsrunlogin-go running 8>&- 9>&- >/dev/null 2>&1
+}
+if ! set_active "$user" "$pass" "$slot"; then
+  uci -q revert bitsrunlogin-go || :
+  set_active "$old_user" "$old_pass" "$active" || { uci -q revert bitsrunlogin-go || :; echo rollback-error; exit 1; }
+  echo write-error; exit 1
+fi
+if ! restart; then
+  set_active "$old_user" "$old_pass" "$active" && restart || { uci -q revert bitsrunlogin-go || :; echo rollback-error; exit 1; }
+  echo restored; exit 1
+fi
+echo "rotated=$slot"

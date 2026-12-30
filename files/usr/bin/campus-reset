@@ -1,0 +1,229 @@
+#!/bin/sh
+# 控制中心「恢复出厂设置」：回到本项目刷机+部署完成后的初始状态。
+# 用法: campus-reset status | confirm
+# 清空运行期配置：校园网账号、Wi-Fi 名称/密码、管理密码、SQM/UA2F/TTL/防火墙/自动重启/向导标记。
+# 保留：固件、已装软件包、控制中心与 LuCI 页面、campus-* 工具、上游连接方式（wwan/HQXY-LG）。
+set -u
+umask 077
+LOG=/var/log/campus.log
+note() { printf '%s [reset] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG" 2>/dev/null || true; }
+fail() { echo "$*" >&2; exit 1; }
+
+SSID_BASE='R3G-Campus'
+FACTORY_DOWN='50000'
+FACTORY_UP='10000'
+AUTH_DOMAIN='173.255.202.15'
+AUTH_ACID='4'
+AUTH_ENC='srun_bx1'
+AUTH_PREFIX='SRBX1'
+TTL_FILE=/etc/nftables.d/20-ttl.nft
+WIZARD_MARK=/etc/campus-wizard.done
+
+random_suffix() {
+  chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+  if [ -r /dev/urandom ] && command -v od >/dev/null 2>&1; then
+    bytes=$(od -An -N4 -tu1 /dev/urandom 2>/dev/null | tr -s ' ')
+    out=''
+    for b in $bytes; do
+      idx=$((b % 36))
+      out="$out$(printf '%s' "$chars" | cut -c $((idx + 1)))"
+    done
+    if [ ${#out} -eq 4 ]; then echo "$out"; return 0; fi
+  fi
+  seed=$(( $(date +%s) % 2147483647 ))
+  out=''; i=0
+  while [ "$i" -lt 4 ]; do
+    seed=$(( (seed * 1103515245 + 12345) % 2147483648 ))
+    idx=$(( (seed / 65536) % 36 ))
+    out="$out$(printf '%s' "$chars" | cut -c $((idx + 1)))"
+    i=$((i + 1))
+  done
+  echo "$out"
+}
+
+uplink_dev() {
+  d=$(ip -4 route show default 2>/dev/null | awk '$1=="default" {for(i=1;i<NF;i++) if($i=="dev"){print $(i+1); exit}}')
+  case "$d" in ""|wwan|wan|lo) ;; *) printf '%s\n' "$d"; return 0 ;; esac
+  radio=$(uci -q get wireless.wwan.device 2>/dev/null || true)
+  case "$radio" in radio0) echo phy0-sta0 ;; *) echo phy1-sta0 ;; esac
+}
+
+show_status() {
+  ssid=$(uci -q get wireless.default_radio0.ssid 2>/dev/null || echo '?')
+  enc=$(uci -q get wireless.default_radio0.encryption 2>/dev/null || echo '?')
+  user=$(uci -q get bitsrunlogin-go.config.username 2>/dev/null || true)
+  auth_en=$(uci -q get bitsrunlogin-go.config.enabled 2>/dev/null || echo '?')
+  wizard=$([ -f "$WIZARD_MARK" ] && echo done || echo pending)
+  echo "向导: $wizard"
+  echo "Wi-Fi: $ssid / 加密: $enc"
+  echo "校园网账号: $([ -n "$user" ] && echo 已配置 || echo 未配置) / 自动认证: $auth_en"
+  echo "SQM: enabled=$(uci -q get sqm.wan.enabled 2>/dev/null) qdisc=$(uci -q get sqm.wan.qdisc 2>/dev/null) down=$(uci -q get sqm.wan.download 2>/dev/null) up=$(uci -q get sqm.wan.upload 2>/dev/null)"
+  echo "UA2F: $(uci -q get ua2f.enabled.enabled 2>/dev/null)"
+  echo "Flow offload: $(uci -q get 'firewall.@defaults[0].flow_offloading' 2>/dev/null)/$(uci -q get 'firewall.@defaults[0].flow_offloading_hw' 2>/dev/null)"
+  echo "自动重启: $(/usr/bin/campus-autoreboot status 2>/dev/null || echo unknown)"
+}
+
+do_reset() {
+  command -v uci >/dev/null 2>&1 || fail '缺少 uci'
+  command -v passwd >/dev/null 2>&1 || fail '缺少 passwd'
+  [ -f /etc/config/wireless ] || fail '找不到无线配置'
+
+  SSID="$SSID_BASE-$(random_suffix)"
+
+  BK="${TMPDIR:-/tmp}/campus-reset.$$"
+  mkdir -m 700 "$BK" || fail '无法创建临时目录'
+  for c in wireless network firewall sqm bitsrunlogin-go ua2f; do
+    uci -q export "$c" > "$BK/$c" 2>/dev/null || true
+  done
+  [ -f "$TTL_FILE" ] && cp "$TTL_FILE" "$BK/ttl.nft"
+  COMMITTED=0
+  rollback() {
+    [ "$COMMITTED" = 1 ] && return 0
+    for c in wireless network firewall sqm bitsrunlogin-go ua2f; do
+      [ -s "$BK/$c" ] || continue
+      uci -q import "$c" < "$BK/$c" 2>/dev/null || true
+      uci commit "$c" 2>/dev/null || true
+    done
+    [ -f "$BK/ttl.nft" ] && cp "$BK/ttl.nft" "$TTL_FILE" 2>/dev/null || true
+    note '恢复出厂失败，已回滚配置'
+  }
+  trap 'rc=$?; [ "$COMMITTED" = 1 ] || rollback; rm -rf "$BK"' EXIT
+
+  # 1. 校园网认证：清账号，恢复出厂协议参数
+  /etc/init.d/bitsrunlogin-go stop >/dev/null 2>&1 || true
+  if uci -q get bitsrunlogin-go.config >/dev/null 2>&1; then
+    uci set bitsrunlogin-go.config.domain="$AUTH_DOMAIN" || fail '写入认证配置失败'
+    uci set bitsrunlogin-go.config.usertype=''
+    uci set bitsrunlogin-go.config.auto_acid='0'
+    uci set bitsrunlogin-go.config.acid="$AUTH_ACID"
+    uci set bitsrunlogin-go.config.auto_enc='0'
+    uci set bitsrunlogin-go.config.enc="$AUTH_ENC"
+    uci set bitsrunlogin-go.config.info_prefix="$AUTH_PREFIX"
+    uci set bitsrunlogin-go.config.os='Windows 10'
+    uci set bitsrunlogin-go.config.os_name='Windows'
+    uci set bitsrunlogin-go.config.dual_stack='0'
+    uci set bitsrunlogin-go.config.duration='30'
+    uci set bitsrunlogin-go.config.timeout='5'
+    uci set bitsrunlogin-go.config.enable_https='0'
+    uci set bitsrunlogin-go.config.skip_cert_verify='0'
+    uci set bitsrunlogin-go.config.debug='1'
+    uci -q delete bitsrunlogin-go.config.username || true
+    uci -q delete bitsrunlogin-go.config.password || true
+    for slot in 1 2 3; do
+      uci -q delete "bitsrunlogin-go.config.campus_pool${slot}_username" || true
+      uci -q delete "bitsrunlogin-go.config.campus_pool${slot}_password" || true
+    done
+    uci -q delete bitsrunlogin-go.config.campus_pool_active || true
+    uci set bitsrunlogin-go.config.enabled='0'
+    uci -q delete bitsrunlogin-go.config.custom_header || true
+    uci add_list bitsrunlogin-go.config.custom_header='User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:89.0) Gecko/20100101 Firefox/89.0'
+    uci commit bitsrunlogin-go || fail '提交认证配置失败'
+  fi
+
+  # 2. Wi-Fi AP：开放网络 + 新唯一 SSID + 双频开启 + 允许设备互访
+  N=0
+  for s in $(uci -q show wireless | sed -n 's/^wireless\.\(default_[^.]*\)=wifi-iface$/\1/p'); do
+    uci set wireless.$s.ssid="$SSID" || fail '写入 Wi-Fi 名称失败'
+    uci -q delete wireless.$s.key || true
+    uci set wireless.$s.encryption='none'
+    uci set wireless.$s.disabled='0'
+    uci set wireless.$s.isolate='0'
+    N=$((N + 1))
+  done
+  [ "$N" -gt 0 ] || fail '找不到可配置的 Wi-Fi 段'
+  uci set wireless.radio0.disabled='0' 2>/dev/null || true
+  uci -q set wireless.radio1.disabled='0' 2>/dev/null || true
+  # 最优默认：2.4G 自动信道（每次启动/重启自动挑最空闲信道）
+  uci set wireless.radio0.channel='auto' 2>/dev/null || true
+  uci commit wireless || fail '提交无线配置失败'
+
+  # 3. SQM：恢复 provision 出厂值（sqm-scripts 需要真实网卡名，不能用逻辑接口 wwan）
+  SQM_DEV=$(uplink_dev)
+  if [ -x /etc/init.d/sqm ]; then
+    for s in $(uci -q show sqm 2>/dev/null | sed -n 's/^sqm\.\([^.=]*\)=queue$/\1/p'); do uci -q delete "sqm.$s"; done
+    uci set sqm.wan=queue
+    uci set sqm.wan.enabled='1'
+    uci set sqm.wan.interface="$SQM_DEV"
+    uci set sqm.wan.download="$FACTORY_DOWN"
+    uci set sqm.wan.upload="$FACTORY_UP"
+    uci set sqm.wan.qdisc='cake'
+    uci set sqm.wan.script='piece_of_cake.qos'
+    uci set sqm.wan.linklayer='ethernet'
+    uci set sqm.wan.overhead='44'
+    uci set sqm.wan.warmup='0'
+    uci commit sqm || fail '提交 SQM 配置失败'
+    /etc/init.d/sqm enable >/dev/null 2>&1 || true
+  fi
+
+  # 4. UA2F 防检测
+  if [ -x /etc/init.d/ua2f ]; then
+    uci set ua2f.enabled.enabled='1' 2>/dev/null || true
+    uci set ua2f.firewall.handle_fw='1' 2>/dev/null || true
+    uci set ua2f.firewall.handle_intranet='1' 2>/dev/null || true
+    uci set ua2f.firewall.handle_tls='0' 2>/dev/null || true
+    uci set ua2f.firewall.handle_mmtls='0' 2>/dev/null || true
+    uci set ua2f.main.nfqueue_workers='1' 2>/dev/null || true
+    uci commit ua2f 2>/dev/null || true
+  fi
+
+  # 5. Flow offload 关
+  uci set 'firewall.@defaults[0].flow_offloading'='0' || fail '写入防火墙配置失败'
+  uci set 'firewall.@defaults[0].flow_offloading_hw'='0' || fail '写入防火墙配置失败'
+  uci commit firewall || fail '提交防火墙配置失败'
+
+  # 6. TTL 归一（出厂规则）
+  mkdir -p /etc/nftables.d
+  cat >"$TTL_FILE" <<'NFT'
+chain mangle_postrouting {
+	type filter hook postrouting priority mangle; policy accept;
+	oifname { "wan", "wwan", "phy*-sta*" } ip ttl set 64
+	oifname { "wan", "wwan", "phy*-sta*" } ip6 hoplimit set 64
+}
+NFT
+  if command -v fw4 >/dev/null 2>&1 && fw4 check 2>&1 | grep -q 'Error:'; then
+    fail 'TTL 规则校验失败，已回滚'
+  fi
+
+  COMMITTED=1
+  rm -rf "$BK"
+  trap - EXIT
+
+  # 6.5 最优默认：BBR 拥塞控制（持久化）
+  if [ -f /lib/modules/"$(uname -r)"/tcp_bbr.ko ] || [ -f /etc/modules.d/tcp-bbr ]; then
+    grep -q '^tcp_bbr' /etc/modules.d/tcp-bbr 2>/dev/null || echo 'tcp_bbr' > /etc/modules.d/tcp-bbr
+    grep -q '^net.ipv4.tcp_congestion_control=bbr' /etc/sysctl.conf 2>/dev/null || echo 'net.ipv4.tcp_congestion_control=bbr' >> /etc/sysctl.conf
+    /sbin/sysctl -w net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
+  fi
+
+  # 7. 最优默认：定时重启默认关闭、向导标记重置、清日志
+  [ -x /usr/bin/campus-autoreboot ] && /usr/bin/campus-autoreboot off >/dev/null 2>&1 || true
+  if [ -x /usr/bin/campus-wizard ]; then /usr/bin/campus-wizard reset >/dev/null 2>&1 || true; else rm -f "$WIZARD_MARK"; fi
+  : >"$LOG" 2>/dev/null || true
+  : >/var/run/bitsrunlogin-go/bitsrunlogin-go.log 2>/dev/null || true
+
+  # 8. 清空管理密码（放最后，失败不影响前面配置）
+  passwd -d root >/dev/null 2>&1 || fail '清空管理密码失败'
+
+  rm -f /etc/campus-devices /var/log/campus.log.prev /var/run/bitsrunlogin-go/bitsrunlogin-go.log.prev
+  note "已恢复出厂设置 SSID=${SSID}（管理密码已清空，即将重启）"
+
+  # 9. 重载并重启
+  /etc/init.d/network reload >/dev/null 2>&1 || true
+  wifi reload >/dev/null 2>&1 || true
+  /etc/init.d/sqm restart >/dev/null 2>&1 || true
+  /etc/init.d/ua2f restart >/dev/null 2>&1 || true
+  /etc/init.d/bitsrunlogin-go restart >/dev/null 2>&1 || true
+  /etc/init.d/firewall enable >/dev/null 2>&1 || true
+  /etc/init.d/firewall restart >/dev/null 2>&1 || true
+
+  echo "已恢复出厂设置"
+  echo "新 Wi-Fi：${SSID}（开放网络，无密码）"
+  echo "管理密码已清空，路由器将在 3 秒后重启"
+  ( sleep 3; reboot ) >/dev/null 2>&1 &
+}
+
+case "${1:-status}" in
+  status) show_status ;;
+  confirm) do_reset ;;
+  *) echo 'usage: campus-reset {status|confirm}' >&2; exit 2 ;;
+esac

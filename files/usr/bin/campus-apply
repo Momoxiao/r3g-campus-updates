@@ -1,0 +1,205 @@
+#!/bin/sh
+# Apply dashboard settings as one transaction. Values are \xHH-escaped UTF-8 bytes for printf %b.
+set -eu
+umask 077
+exec 2>&1
+LOG=/var/log/campus.log
+note() { printf '%s [apply] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG" 2>/dev/null || true; }
+STATE=${TMPDIR:-/tmp}/campus-apply-state
+if [ "${1:-}" = status ]; then cat "$STATE"; exit; fi
+mode=${1:-}
+[ "$mode" = apply ] || { echo 'usage: campus-apply apply ...' >&2; exit 2; }
+[ $# -ge 14 ] || { echo '参数不完整' >&2; exit 2; }
+# 只使用 BusyBox 内建 printf：默认 R3G 镜像没有自带解码命令。
+dec() { printf '%b' "$1"; }
+SSID=$(dec "$2"); KEY=$(dec "$3"); WIFI=$4; BAND5=$5; ISOLATE=$6; SQM=$7; AUTOREBOOT=$8
+USER=$(dec "$9"); PASS=$(dec "${10}"); ENABLE=${11}
+UPLINK_MODE=${12}; UPLINK_SSID=$(dec "${13}"); UPLINK_RADIO=${14}
+# A=认证 W=无线 U=上游 S=队列 R=重启；旧前端没有分区参数。
+parts=${15:-AWUSR}; interval=${16:-}; schedule=${17:-daily}; at=${18:-04:00}
+case $# in
+  14|15|16|17|18) POOL_ARGS=0 ;;
+  22) POOL_ARGS=1 ;;
+  *) echo '账号参数不完整'; exit 2 ;;
+esac
+POOL2_USER=$(dec "${19:-}"); POOL2_PASS=$(dec "${20:-}")
+POOL3_USER=$(dec "${21:-}"); POOL3_PASS=$(dec "${22:-}")
+case "$parts" in *[!AWUSR]*) exit 2;; esac
+case "$interval" in ''|30|60|120|300|600) ;; *) echo '检查间隔无效'; exit 2;; esac
+has() { case "$parts" in *"$1"*) return 0;; *) return 1;; esac; }
+if has W; then
+[ -n "$SSID" ] && [ ${#SSID} -le 32 ] || { echo 'Wi-Fi 名称无效' >&2; exit 2; }
+[ ${#KEY} -ge 8 ] && [ ${#KEY} -le 63 ] || { echo 'Wi-Fi 密码长度无效' >&2; exit 2; }
+fi
+case "$WIFI$BAND5$ISOLATE$SQM$AUTOREBOOT$ENABLE" in *[!01]*) echo '开关参数无效' >&2; exit 2;; esac
+case "$UPLINK_MODE" in ethernet) ;; wifi) [ -n "$UPLINK_SSID" ] || { echo '校园 Wi-Fi 名称不能为空' >&2; exit 2; } ;; *) echo '上网方式无效' >&2; exit 2;; esac
+valid_account() {
+  [ -n "$2$3" ] || return 0
+  case "$2" in [[:space:]]*|*[[:space:]]) echo "$1：账号首尾不能有空格"; exit 2 ;; esac
+  [ -n "$2" ] && [ -n "$3" ] || { echo "$1：账号和密码需要同时填写"; exit 2; }
+  [ "$(printf '%s' "$2" | wc -c)" -le 128 ] && [ "$(printf '%s' "$3" | wc -c)" -le 256 ] || { echo "$1：账号或密码过长"; exit 2; }
+  case "$2$3" in *[[:cntrl:]]*) echo "$1：账号或密码不能包含控制字符"; exit 2 ;; esac
+}
+if [ -r /usr/bin/campus-uplink ]; then . /usr/bin/campus-uplink; fi
+have_uplink=0
+command -v uplink_stage >/dev/null 2>&1 && have_uplink=1
+[ "$UPLINK_MODE" = wifi ] && [ "$have_uplink" != 1 ] && { echo '缺少校园 Wi-Fi 配置助手' >&2; exit 1; }
+if command -v flock >/dev/null; then
+  exec 9>"$STATE.lock"; flock -n 9 || { echo '上一次设置仍在应用'; exit 1; }
+fi
+auth_get(){ uci -q get "bitsrunlogin-go.config.$1" 2>/dev/null || :; }
+# Only the server reads a saved backup password. @keep is not a valid encoded argument.
+saved_pass(){
+  [ -n "$2" ] && [ "$2" = "$(auth_get campus_pool${1}_username)" ] || return 1
+  auth_get campus_pool${1}_password
+}
+store_slot(){
+  key=bitsrunlogin-go.config.campus_pool$1
+  if [ -n "$2" ]; then
+    uci set "${key}_username=$2"
+    uci set "${key}_password=$3"
+  else
+    for field in username password; do
+      if uci -q get "${key}_$field" >/dev/null; then uci delete "${key}_$field"; fi
+    done
+  fi
+}
+active=1; reauth=0
+if has A; then
+  if [ "$POOL_ARGS" = 1 ]; then
+    if [ "${20}" = @keep ]; then POOL2_PASS=$(saved_pass 2 "$POOL2_USER") || { echo '备用账号 1 已变化，请刷新'; exit 2; }; fi
+    if [ "${22}" = @keep ]; then POOL3_PASS=$(saved_pass 3 "$POOL3_USER") || { echo '备用账号 2 已变化，请刷新'; exit 2; }; fi
+  elif [ -n "$(auth_get campus_pool2_username)$(auth_get campus_pool3_username)" ]; then
+    echo '已配置备用账号，请刷新后用新版控制中心保存'; exit 2
+  fi
+  valid_account '主账号' "$USER" "$PASS"
+  valid_account '备用账号 1' "$POOL2_USER" "$POOL2_PASS"
+  valid_account '备用账号 2' "$POOL3_USER" "$POOL3_PASS"
+  if [ "$ENABLE" = 1 ] || [ -n "$POOL2_USER$POOL3_USER" ]; then
+    [ -n "$USER" ] || { echo '请先填写主账号和密码'; exit 2; }
+  fi
+  [ -z "$POOL2_USER" ] || [ "$POOL2_USER" != "$USER" ] || { echo '账号不能重复'; exit 2; }
+  [ -z "$POOL3_USER" ] || { [ "$POOL3_USER" != "$USER" ] && [ "$POOL3_USER" != "$POOL2_USER" ]; } || { echo '账号不能重复'; exit 2; }
+  # Editing an idle backup must not interrupt a working login.
+  run_user=$USER; run_pass=$PASS
+  if [ "$USER" = "$(auth_get campus_pool1_username)" ] && [ "$PASS" = "$(auth_get campus_pool1_password)" ] && [ "$ENABLE" = 1 ]; then
+    case "$(auth_get campus_pool_active)" in
+      2) if [ -n "$POOL2_USER" ]; then active=2; run_user=$POOL2_USER; run_pass=$POOL2_PASS; fi ;;
+      3) if [ -n "$POOL3_USER" ]; then active=3; run_user=$POOL3_USER; run_pass=$POOL3_PASS; fi ;;
+    esac
+  fi
+  if [ "$run_user" != "$(auth_get username)" ] || [ "$run_pass" != "$(auth_get password)" ] ||
+    [ "$ENABLE" != "$(auth_get enabled)" ] || [ -n "$interval" ] || [ "$(auth_get debug)" != 1 ]; then reauth=1; fi
+fi
+configs=''
+if has U; then configs='wireless network firewall'; elif has W; then configs=wireless; fi
+if has S || has U; then
+  if uci -q get sqm.wan >/dev/null; then configs="$configs sqm"; elif has S && [ "$SQM" = 1 ]; then echo '未安装 SQM'; exit 1; fi
+fi
+if has A; then configs="$configs bitsrunlogin-go"; fi
+BACKUP="${TMPDIR:-/tmp}/campus-apply.$$"
+mkdir -m 700 "$BACKUP" || { echo '无法创建临时备份目录' >&2; exit 1; }
+COMMITTED=0
+rollback() {
+  [ "$COMMITTED" = 1 ] && return 0
+  failed=0
+  for c in $configs; do
+    [ -s "$BACKUP/$c" ] || continue
+    uci import "$c" < "$BACKUP/$c" 2>/dev/null && uci commit "$c" 2>/dev/null || failed=1
+  done
+  if [ "$failed" = 1 ]; then echo '配置还原未确认，请检查设置'; note '配置还原未确认'; else note '保存失败，已回滚'; fi
+}
+trap 'rc=$?; [ "$COMMITTED" = 1 ] || { rollback; }; rm -rf "$BACKUP"' EXIT
+for c in $configs; do
+  [ -z "$(uci -q changes "$c" 2>/dev/null || :)" ] || { COMMITTED=1; echo '有尚未提交的修改，请先在高级管理中处理'; exit 1; }
+  uci export "$c" > "$BACKUP/$c" && [ -s "$BACKUP/$c" ] || { COMMITTED=1; echo '配置备份失败'; exit 1; }
+done
+if has W; then
+
+# 只改本工具管理的默认 AP，保留用户自己的访客/物联网 AP。
+sections=$(uci -q show wireless | sed -n 's/^wireless\.\(default_radio[0-9]*\)=wifi-iface$/\1/p')
+ap_count=0
+for s in $sections; do
+  [ "$(uci -q get wireless.$s.mode)" = ap ] || continue
+  dev=$(uci -q get "wireless.$s.device" || true)
+  disabled=$([ "$WIFI" = 1 ] && echo 0 || echo 1)
+  case "$s:$dev" in default_radio1:*|*:radio1|*:radio1.*) [ "$BAND5" = 1 ] || disabled=1;; esac
+  uci set "wireless.$s.ssid=$SSID"
+  uci set "wireless.$s.key=$KEY"
+  uci set "wireless.$s.encryption=psk2"
+  uci set "wireless.$s.disabled=$disabled"
+  uci set "wireless.$s.isolate=$ISOLATE"
+  ap_count=$((ap_count + 1))
+done
+[ "$ap_count" -gt 0 ] || { echo '找不到受管 Wi-Fi 配置' >&2; exit 1; }
+
+fi
+if has U && [ "$have_uplink" = 1 ]; then
+  if [ "$UPLINK_MODE" = wifi ]; then
+    uplink_stage wifi "$UPLINK_SSID" "$UPLINK_RADIO" || exit 1
+  else
+    uplink_stage ethernet '' radio1 || exit 1
+  fi
+fi
+if has S && uci -q get sqm.wan >/dev/null 2>&1; then uci set sqm.wan.enabled="$SQM"; fi
+if has A; then
+  [ -z "$interval" ] || uci set bitsrunlogin-go.config.duration="$interval"
+  uci set bitsrunlogin-go.config.username="$run_user"
+  uci set bitsrunlogin-go.config.password="$run_pass"
+  store_slot 1 "$USER" "$PASS"
+  if [ "$POOL_ARGS" = 1 ]; then
+    store_slot 2 "$POOL2_USER" "$POOL2_PASS"
+    store_slot 3 "$POOL3_USER" "$POOL3_PASS"
+  fi
+  uci set bitsrunlogin-go.config.campus_pool_active="$active"
+  uci set bitsrunlogin-go.config.enabled="$ENABLE"
+  # 1.6.7 的日志文件受 debug 开关控制，关闭时控制中心无法读到认证结果。
+  uci set bitsrunlogin-go.config.debug='1'
+fi
+for c in $configs; do
+  uci export "$c" > "$BACKUP/next-$c"
+  uci commit "$c" || { echo "$c 提交失败"; exit 1; }
+  uci export "$c" > "$BACKUP/check-$c"
+  cmp -s "$BACKUP/check-$c" "$BACKUP/next-$c" || { echo "$c 配置回读不一致"; exit 1; }
+done
+if has R; then
+  if [ "$AUTOREBOOT" = 1 ]; then /usr/bin/campus-autoreboot on "$schedule" "$at" >/dev/null
+  else /usr/bin/campus-autoreboot off >/dev/null; fi
+fi
+COMMITTED=1
+rm -rf "$BACKUP"
+trap - EXIT
+id="$(date +%s)-$$"
+result() { printf 'id=%s\nstate=%s\ndetail=%s\n' "$id" "$1" "$2" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"; }
+result pending '配置已回读，等待服务应用'
+note "设置已写入：$parts"
+(
+  sleep 1
+  issues=''
+  run() { label=$1; shift; "$@" || issues="$issues $label"; }
+  if has U; then
+    run 网络 /etc/init.d/network reload
+  fi
+  if has W || has U; then run 无线 wifi reload; fi
+  if has U && [ "$UPLINK_MODE" = wifi ]; then run 无线上游 ifup wwan; fi
+  if has S || has U; then
+    if [ "$(uci -q get sqm.wan.enabled || echo 0)" = 1 ]; then
+      run 队列开机启动 /etc/init.d/sqm enable
+      run 队列 /etc/init.d/sqm restart
+    elif uci -q get sqm.wan >/dev/null; then
+      run 队列禁用 /etc/init.d/sqm disable
+      run 队列停止 /etc/init.d/sqm stop
+    fi
+  fi
+  if [ "$reauth" = 1 ]; then
+    if [ "$ENABLE" = 1 ]; then
+      run 认证 /etc/init.d/bitsrunlogin-go restart
+      sleep 2
+      run 认证状态 /etc/init.d/bitsrunlogin-go running
+    else run 认证停止 /etc/init.d/bitsrunlogin-go stop; fi
+  fi
+  if [ -n "$issues" ]; then result error "$issues"; note "应用失败：$issues"
+  else result done '已回读配置并应用'; note '设置已应用'; fi
+) </dev/null >/dev/null 2>&1 &
+printf 'applied\nid=%s\n' "$id"
+if has A; then printf 'active=%s\n' "$active"; fi

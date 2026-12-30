@@ -1,0 +1,41 @@
+{
+	"admin/campus": {
+		"title": "校园网",
+		"order": 0,
+		"action": {
+			"type": "firstchild"
+		}
+	},
+	"admin/campus/overview": {
+		"title": "账号与状态",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "campus/overview"
+		}
+	},
+	"admin/campus/network": {
+		"title": "网络加速",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "campus/network"
+		}
+	},
+	"admin/campus/security": {
+		"title": "防检测",
+		"order": 30,
+		"action": {
+			"type": "view",
+			"path": "campus/security"
+		}
+	},
+	"admin/back": {
+		"title": "返回控制中心",
+		"order": 0,
+		"action": {
+			"type": "template",
+			"path": "campus/back"
+		}
+	}
+}

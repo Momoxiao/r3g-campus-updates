@@ -278,7 +278,7 @@ async function probeBrowser(){
     await Promise.any(['https://www.apple.com/library/test/success.html','https://www.baidu.com/robots.txt'].map(url=>
       fetch(url,{mode:'no-cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:ctl.signal})));
     return {level:'ok',title:'本机收到网页响应',detail:'浏览器可连接至少一个测试站点，不代表所有应用均可访问'};
-  }catch(e){return {level:'warn',title:'本机访问待确认',detail:'未收到可确认的响应。可能受浏览器限制、代理或 DNS 影响'};}
+  }catch(e){return {level:'warn',title:'浏览器侧未确认',detail:'本机浏览器没有收到测试站响应；这不代表路由器出口异常。可能受本机 DNS、代理、VPN 或浏览器网络策略影响。'};}
   finally{clearTimeout(stop);ctl.abort();}
 }
 function renderHealth(up,auth,web,wifiOn){
@@ -319,6 +319,11 @@ async function loadHome(previous=null){
       currentAuth()
     ]);
     if(epoch!==homeEpoch) return;
+    if(currentTab==='settings'&&settingsReady&&!saving&&backupSlots.some(i=>orig.backups[i])){
+      const active=Number(await authOption('campus_pool_active').catch(()=>null));
+      if(epoch!==homeEpoch) return;
+      if(settingsReady&&!saving&&[1,2,3].includes(active)){ orig.active=active; renderAccountStatus(); }
+    }
     const up=pickUplink(dump); uplinkDev=up.dev||'wan';
     upstreamLabel=!up.up?'上游断开':/sta|wlan|wwan/.test(up.dev)?'校园 Wi-Fi':up.dev==='wan'?'有线 WAN':'网络出口';
 
@@ -578,6 +583,10 @@ async function diagnose(){
     '<div class="diag-row"><span class="'+r[1]+'">'+mark[r[1]]+'</span><div><b>'+escapeHtml(r[0])+'</b><small>'+escapeHtml(r[2]||'')+'</small></div></div>'
   ).join('')+'<p class="diag-hint">'+hint+'<br>检查时间 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'</p><div class="diag-actions"><button id="diagRepair" class="ghost" type="button">尝试自动修复</button><button id="diagSettings" class="ghost" type="button">打开设置</button></div>';
   $('closeDiag').onclick=()=>{ box.classList.add('hidden'); $('diagBtn').focus(); };
+  const routerHealthy=check?.internet===true&&check.auth.state==='ok'&&check.running===true;
+  $('diagRepair').disabled=!!routerHealthy;
+  $('diagRepair').textContent=routerHealthy?'路由器侧无需修复':'尝试自动修复';
+  $('diagRepair').title=routerHealthy?'路由器网络与认证检查均正常；自动修复只会重连上游并重新认证。':'';
   $('diagRepair').onclick=repairNetwork;
   $('diagSettings').onclick=()=>switchTab('settings');
   loadHome(check);
@@ -705,7 +714,7 @@ function renderMap(){
 }
 $('zoomOut').onclick=()=>{ mapScale=Math.max(.4,mapScale/1.2); placeMap(); };
 $('zoomIn').onclick=()=>{ mapScale=Math.min(2,mapScale*1.2); placeMap(); };
-$('fitMap').onclick=()=>{ mapNodePositions.clear();mapKey='';renderMap();fitMap(); }; 
+$('fitMap').onclick=()=>{ mapNodePositions.clear();mapKey='';renderMap();fitMap(); };
 function fitMap(){
   mapScale=Math.min(1,$('mapWindow').clientWidth/$('mapScene').clientWidth,$('mapWindow').clientHeight/$('mapScene').clientHeight);
   mapX=mapY=0; placeMap();
@@ -787,6 +796,41 @@ function setMessage(text,kind=''){
   $('saveMsg').textContent=text;
   $('saveMsg').className='message'+(kind?' '+kind:'');
 }
+const backupSlots=[2,3];
+const authOption=option=>uciGet('bitsrunlogin-go','config',option);
+const slotName=slot=>slot===1?'主账号':`备用账号 ${slot-1}`;
+function renderAccountStatus(){
+  const count=backupSlots.filter(i=>orig.backups[i]).length;
+  const active=orig.enable&&orig.user?`当前认证账号：${slotName(orig.active)}`:orig.user?'自动重连已关闭':'尚未设置主账号';
+  $('accountStatus').textContent=active+' · '+(count?`已设 ${count} 个备用账号`:'最多可添加 2 个备用账号');
+}
+function syncBackupUI(){
+  $('addBackup').classList.toggle('hidden',backupSlots.every(i=>!$('backup-'+i).classList.contains('hidden')));
+  for(const i of backupSlots){
+    const saved=orig.backups[i]&&orig.backups[i]===$('f-user'+i).value.trim();
+    $('f-pass'+i).placeholder=saved?'密码已保存，留空不修改':'校园网密码';
+  }
+}
+function renderBackups(){
+  for(const i of backupSlots){
+    $('f-user'+i).value=orig.backups[i]; $('f-pass'+i).value='';
+    $('backup-'+i).classList.toggle('hidden',!orig.backups[i]);
+  }
+  renderAccountStatus(); syncBackupUI();
+}
+$('addBackup').onclick=()=>{
+  const i=backupSlots.find(slot=>$('backup-'+slot).classList.contains('hidden'));
+  if(!i) return;
+  const row=$('backup-'+i);
+  row.classList.remove('hidden'); syncBackupUI();
+  if(!reduced.matches) row.animate([{opacity:0,transform:'translateY(-7px) scale(.97)'},{opacity:1,transform:'none'}],{duration:400,easing:'cubic-bezier(.27,1.56,.44,1)'});
+  $('f-user'+i).focus();
+};
+document.querySelectorAll('[data-remove-account]').forEach(button=>button.onclick=()=>{
+  const i=Number(button.dataset.removeAccount);
+  $('f-user'+i).value=''; $('f-pass'+i).value='';
+  $('backup-'+i).classList.add('hidden'); updateDirty(); $('addBackup').focus();
+});
 async function loadSettings(){
   const epoch=++settingsEpoch, next={};
   settingsReady=false;
@@ -807,10 +851,15 @@ async function loadSettings(){
     if(ar?.code!==0) throw new Error('无法读取定时重启设置');
     const [on,period,at]=out(ar).trim().split(/\s+/);
     next.autoreboot=on==='on'; next.period=period||'daily'; next.at=at||'04:00';
-    next.interval=await uciGet('bitsrunlogin-go','config','duration')||'30';
-    next.user=await uciGet('bitsrunlogin-go','config','username')||'';
-    next.pass=await uciGet('bitsrunlogin-go','config','password')||'';
-    next.enable=(await uciGet('bitsrunlogin-go','config','enabled'))==='1';
+    const [duration,enabled,active,primary,b2,b3]=await Promise.all(
+      ['duration','enabled','campus_pool_active','campus_pool1_username','campus_pool2_username','campus_pool3_username'].map(authOption));
+    next.interval=duration||'30'; next.enable=enabled==='1';
+    next.active=['2','3'].includes(active)?Number(active):1;
+    next.backups={2:b2||'',3:b3||''};
+    // Legacy devices have only username/password. Never show the active backup as the primary.
+    if(!primary&&next.active!==1) throw new Error('缺少主账号配置');
+    next.user=primary||await authOption('username')||'';
+    next.pass=await authOption(primary?'campus_pool1_password':'password')||'';
     let staSection='campus_sta';
     let staMode=await uciGet('wireless',staSection,'mode');
     if(staMode!=='sta'){
@@ -855,6 +904,7 @@ function renderSettings(){
     if(![...interval.options].some(o=>o.value===orig.interval)) interval.add(new Option(orig.interval+' 秒',orig.interval));
     interval.value=orig.interval;
     $('f-user').value=orig.user; $('f-pass').value=orig.pass; $('f-enable').checked=orig.enable;
+    renderBackups();
     $('f-uplink-mode').value=orig.uplinkMode; $('f-campus-ssid').value=orig.uplinkSsid; $('f-campus-radio').value=orig.uplinkRadio;
     syncUplinkUI();
     updateDirty();
@@ -865,7 +915,8 @@ function scheduleChanged(){return $('f-autoreboot').checked!==orig.autoreboot||(
 function changedParts(){
   return [accountChanged()?'A':'',wifiChanged()||$('f-isolate').checked===orig.isolate?'W':'',uplinkChanged()?'U':'',$('f-sqm').checked!==orig.sqm?'S':'',scheduleChanged()?'R':''].join('');
 }
-function accountChanged(){ return $('f-interval').value!==orig.interval||$('f-user').value.trim()!==orig.user||$('f-pass').value!==orig.pass||$('f-enable').checked!==orig.enable; }
+function accountChanged(){ return $('f-interval').value!==orig.interval||$('f-user').value.trim()!==orig.user||$('f-pass').value!==orig.pass||$('f-enable').checked!==orig.enable||
+  backupSlots.some(i=>$('f-user'+i).value.trim()!==orig.backups[i]||$('f-pass'+i).value!==''); }
 function uplinkChanged(){ return $('f-uplink-mode').value!==orig.uplinkMode||$('f-campus-ssid').value.trim()!==orig.uplinkSsid||$('f-campus-radio').value!==orig.uplinkRadio; }
 function syncUplinkUI(){ const el=$('uplinkWifiFields'); if(el) el.classList.toggle('hidden',$('f-uplink-mode').value!=='wifi'); }
 
@@ -883,6 +934,24 @@ async function save(){
   const sqm=$('f-sqm').checked?'1':'0', autoreboot=$('f-autoreboot').checked?'1':'0';
   const user=$('f-user').value.trim(), pass=$('f-pass').value, enabled=$('f-enable').checked?'1':'0';
   const parts=changedParts(),interval=$('f-interval').value,period=$('f-period').value,at=$('f-at').value;
+  const backups={},poolArgs=[];
+  if(parts.includes('A')){
+    const users=new Set();
+    for(const i of [1,...backupSlots]){
+      const suffix=i===1?'':i,uid='f-user'+suffix,pid='f-pass'+suffix;
+      const name=$(uid).value.trim(),secret=$(pid).value;
+      const keep=i!==1&&name&&name===orig.backups[i]&&!secret;
+      if(i===1&&!name&&(enabled==='1'||backupSlots.some(n=>$('f-user'+n).value.trim()))) return fail(uid,'请先填写主账号');
+      if(!name&&secret) return fail(uid,`请填写${slotName(i)}`);
+      if(i!==1&&!name&&orig.backups[i]&&!$('backup-'+i).classList.contains('hidden')) return fail(uid,'请填写账号，或点移除删除备用账号');
+      if(name&&users.has(name)) return fail(uid,'账号不能重复');
+      if(name&&!secret&&!keep) return fail(pid,`请填写${slotName(i)}的密码`);
+      if(ssidBytes(name)>128||/[\x00-\x1f\x7f]/.test(name)) return fail(uid,'账号最多 128 字节，不能包含控制字符');
+      if(ssidBytes(secret)>256||/[\x00-\x1f\x7f]/.test(secret)) return fail(pid,'密码最多 256 字节，不能包含控制字符');
+      users.add(name);
+      if(i!==1){ backups[i]=name; poolArgs.push(encodeArg(name),keep?'@keep':encodeArg(secret)); }
+    }
+  }
   if(autoreboot==='1'&&!at) return fail('f-at','请选择重启时间');
   if(parts.includes('W')&&!ssid) return fail('f-ssid','Wi-Fi 名称不能为空');
   if(ssidBytes(ssid)>32) return fail('f-ssid','Wi-Fi 名称最多 32 字节（约 10 个汉字）');
@@ -899,9 +968,15 @@ async function save(){
   try{
     // 直接调用 rpc：campus-apply 提交后立即回执、后台重载。网络中断或超时时命令可能已经生效，
     // 不能把“没收到回执”当成普通失败，也不能自动重试或更新 orig。
-    const r=await rpc('file','exec',{command:'/usr/bin/campus-apply',params:['apply',encodeArg(ssid),encodeArg(key),on?'1':'0',band5?'1':'0',iso,sqm,autoreboot,encodeArg(user),encodeArg(pass),enabled,uplinkMode,encodeArg(uplinkSsid),uplinkRadio,parts,interval===orig.interval?'':interval,period,at]},20000);
+    const params=['apply',encodeArg(ssid),parts.includes('W')?encodeArg(key):'',on?'1':'0',band5?'1':'0',iso,sqm,autoreboot,
+      parts.includes('A')?encodeArg(user):'',parts.includes('A')?encodeArg(pass):'',enabled,
+      uplinkMode,encodeArg(uplinkSsid),uplinkRadio,parts,interval===orig.interval?'':interval,period,at,...poolArgs];
+    const r=await rpc('file','exec',{command:'/usr/bin/campus-apply',params},20000);
     if(!r||r.code!==0){ const err=new Error(out(r)||'路由器没有完成保存'); err.commandFailure=true; throw err; }
-    const ticket=parseKV(out(r)).id;
+    const {id:ticket,active}=parseKV(out(r));
+    if(parts.includes('A')&&!['1','2','3'].includes(active)){
+      setMessage('路由器未确认账号设置，请更新控制中心后重新读取。','bad'); return;
+    }
     if(ticket){
       setMessage('配置已写入，正在确认服务状态…');
       let result;
@@ -917,6 +992,7 @@ async function save(){
       }
     }
     Object.assign(orig,{interval,period,at,ssid,key,disabled:!on,band5,isolate:iso==='1',sqm:sqm==='1',autoreboot:autoreboot==='1',user,pass,enable:enabled==='1',uplinkMode,uplinkSsid,uplinkRadio});
+    if(parts.includes('A')){ orig.backups=backups; orig.active=Number(active); renderBackups(); }
     setMessage(ticket?'已保存，配置已回读并应用':'已保存，等待路由器应用','ok');
     setTimeout(loadHome,3000);
   }catch(e){
@@ -942,6 +1018,7 @@ function fail(id,message){
 }
 function updateDirty(){
   if(!settingsReady||saving) return;
+  syncBackupUI();
   $('upstream').textContent=$('f-uplink-mode').value==='wifi'?'校园 Wi-Fi':'有线 WAN';
   $('wifiState').textContent=$('f-wifi').checked?'Wi-Fi':'Wi-Fi 已关闭';
   $('wifiState').parentElement.classList.toggle('off',!$('f-wifi').checked);
@@ -959,7 +1036,7 @@ function updateDirty(){
   $('scheduleFields').classList.toggle('hidden',!$('f-autoreboot').checked);
   const parts=changedParts(), affected=devices.filter(d=>d.wifi).length;
   const impact=parts.includes('W')?`Wi-Fi 将重载，影响 ${affected} 台无线设备${deviceWarning?'（统计不完整）':''}`:
-    parts.includes('U')?'切换上游会短暂断网':parts.includes('A')?'认证服务将重新应用':parts.includes('S')?'仅调整队列和维护设置，不重载 Wi-Fi':'不影响当前连接';
+    parts.includes('U')?'切换上游会短暂断网':parts.includes('A')?'只更新认证设置，不重载 Wi-Fi':parts.includes('S')?'仅调整队列和维护设置，不重载 Wi-Fi':'不影响当前连接';
   setMessage(dirty?impact:'未修改',dirty?'dirty':'idle');
 }
 $('discardBtn').onclick=()=>{
@@ -1077,13 +1154,14 @@ async function wzApplyAccount(){
   const u=$('wz-user').value.trim(), p=$('wz-pass').value;
   if(!u) return wzFail('请填写校园网账号');
   if(!p) return wzFail('请填写校园网密码');
+  if(backupSlots.some(i=>orig.backups[i]===u)) return wzFail('主账号不能与备用账号重复');
   wzInfo('正在保存账号并登录…');
   // bitsrunlogin-go 1.6.7 只有 debug=true 才写日志；控制中心靠该日志确认登录结果。
-  await uciSet('bitsrunlogin-go','config',{username:u,password:p,enabled:'1',debug:'1'});
+  await uciSet('bitsrunlogin-go','config',{username:u,password:p,campus_pool1_username:u,campus_pool1_password:p,campus_pool_active:'1',enabled:'1',debug:'1'});
   await uciCommit('bitsrunlogin-go');
   await exec('/etc/init.d/bitsrunlogin-go',['restart']);
   $('f-user').value=u; $('f-pass').value=p; $('f-enable').checked=true;
-  orig.user=u; orig.pass=p; orig.enable=true;
+  orig.user=u; orig.pass=p; orig.enable=true; orig.active=1; renderAccountStatus();
   return true;
 }
 async function wzVerify(){
@@ -1287,7 +1365,7 @@ function renderTimeline(auth,ops){
   for(const line of auth.split('\n')){
     const match=line.match(/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)/);
     if(!match) continue;
-    const title=/未登录/.test(line)?'检测到校园网掉线':/登录失败|认证失败|密码错误/.test(line)?'校园网认证失败':/登录成功/.test(line)?'校园网重新登录成功':/已登录/.test(line)?'校园认证正常':'';
+    const title=/未登录/.test(line)?'检测到校园网掉线':/登录失败|认证失败|密码错误|login failed with error:/i.test(line)?'校园网认证失败':/登录成功/.test(line)?'校园网重新登录成功':/已登录/.test(line)?'校园认证正常':'';
     if(!title) continue;
     const time=Date.parse(match[1].replace(' ','T')+'Z')+routerOffset*60000;
     if(!Number.isFinite(time)) continue;

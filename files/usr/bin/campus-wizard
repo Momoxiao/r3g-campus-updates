@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+MARK=/etc/campus-wizard.done
+case "${1:-status}" in
+  status) [ -f "$MARK" ] && echo done || echo pending ;;
+  done) mkdir -p "$(dirname "$MARK")"; : >"$MARK"; echo done ;;
+  reset) rm -f "$MARK"; echo pending ;;
+  *) echo "usage: campus-wizard {status|done|reset}" >&2; exit 2 ;;
+esac

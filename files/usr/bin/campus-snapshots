@@ -1,0 +1,32 @@
+#!/bin/sh
+# Manage only complete pipeline snapshots. Never remove an unknown, pinned or corrupt directory.
+set -eu
+base=/root/pipeline-backup
+[ -d "$base" ] || exit 0
+cd "$base"
+valid(){ echo "$1" | grep -Eq '^[0-9]{8}-[0-9]{6}-[0-9]+$' && [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/complete" ]; }
+case "${1:-list}" in
+  pin|unpin)
+    [ "$#" = 2 ] && valid "$2" || exit 2
+    if [ "$1" = pin ]; then touch "$2/pinned"; else rm -f "$2/pinned"; fi; exit ;;
+  list|preview|prune) ;;
+  *) exit 2;;
+esac
+mode=${1:-list}; keep=${2:-5}
+case "$keep" in [3-9]|[1-9][0-9]) ;; *) exit 2;; esac
+count=0
+for id in $(ls -1 | grep -E '^[0-9]{8}-[0-9]{6}-[0-9]+$' | sort -r); do
+  valid "$id" || continue
+  if ! (cd "$id" && [ -s manifest.sha256 ] && sha256sum -c manifest.sha256 >/dev/null 2>&1); then state=damaged
+  elif [ -f "$id/pinned" ]; then state=pinned
+  else
+    count=$((count+1)); state=keep
+    if [ "$count" -gt "$keep" ]; then
+      state=candidate
+      if [ "$mode" = prune ] && [ "${3:-}" = CONFIRM ] && [ ! -f "$id/pinned" ]; then
+        rm -rf "$id"; state=removed
+      fi
+    fi
+  fi
+  printf '%s %s\n' "$id" "$state"
+done

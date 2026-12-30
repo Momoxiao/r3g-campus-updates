@@ -1,0 +1,53 @@
+#!/bin/sh
+# 只维护本项目的 cron 行，保留其他任务；繁忙时最多等 30 分钟。
+set -eu
+umask 077
+CRON=/etc/crontabs/root
+MARK='# campus-autoreboot'
+note() { printf '%s [autoreboot] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>/var/log/campus.log; }
+case "${1:-status}" in
+  status) grep -qF "$MARK" "$CRON" 2>/dev/null && echo on || echo off; exit 0 ;;
+  schedule)
+    [ -f "$CRON" ] || { echo 'off daily 04:00'; exit 0; }
+    awk '/^[0-9]/ && /# campus-autoreboot$/{printf "on %s %02d:%02d\n",($5=="*"?"daily":"weekly"),$2,$1; found=1}END{if(!found) print "off daily 04:00"}' "$CRON"; exit ;;
+  guarded)
+    [ "${2:-}" = cron ] || exit 2
+    bytes() { awk '$1=="br-lan:" {printf "%.0f\n",$2+$10}' /proc/net/dev; }
+    tries=0; while [ "$tries" -lt 7 ]; do
+      grep -qF "$MARK" "$CRON" || exit 0
+      a=$(bytes); sleep 15; b=$(bytes)
+      grep -qF "$MARK" "$CRON" || exit 0
+      if [ -n "$a" ] && [ -n "$b" ] && [ "$b" -ge "$a" ] && [ $((b-a)) -lt 1572864 ] && [ ! -e /tmp/campus-update-progress ]; then
+        note '已确认网络空闲，执行计划重启'; exec /sbin/reboot
+      fi
+      tries=$((tries+1)); [ "$tries" -ge 7 ] || sleep 285
+    done
+    note '持续有流量或正在升级，跳过本次重启'; exit 0 ;;
+  on|off|install) ;;
+  *) exit 2 ;;
+esac
+mkdir -p /etc/crontabs
+touch "$CRON"
+new="$CRON.$$"; trap 'rm -f "$new" "$new.old"' EXIT
+cp -p "$CRON" "$new.old"
+if [ "$1" = install ]; then
+  awk '/# campus-monitor$/ {next}
+       /^[0-9]/ && $6=="/sbin/reboot" && /# campus-autoreboot$/ {
+         $6="/usr/bin/campus-autoreboot guarded cron"
+       } {print}' "$CRON" > "$new"
+  echo '* * * * * /usr/bin/campus-monitor tick # campus-monitor' >> "$new"
+else
+  awk '!/# campus-autoreboot$/' "$CRON" > "$new"
+  if [ "$1" = on ]; then
+    case "${2:-daily}" in daily) day='*';; weekly) day=0;; *) exit 2;; esac
+    at=${3:-04:00}; echo "$at" | grep -Eq '^([01][0-9]|2[0-3]):[0-5][0-9]$' || exit 2
+    h=${at%:*}; m=${at#*:}
+    printf '%d %d * * %s /usr/bin/campus-autoreboot guarded cron %s\n' "${m#0}" "${h#0}" "$day" "$MARK" >> "$new"
+  fi
+fi
+if ! cmp -s "$CRON" "$new"; then
+  mv "$new" "$CRON"
+  if ! /etc/init.d/cron restart >/dev/null 2>&1; then mv "$new.old" "$CRON"; /etc/init.d/cron restart || :; exit 1; fi
+  note "维护计划已更新：$1"
+fi
+echo "$1"

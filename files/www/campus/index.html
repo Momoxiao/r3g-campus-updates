@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1d1f20">
 <meta name="color-scheme" content="dark"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="校园网">
-<title>校园网路由器</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1014'/%3E%3Ctext x='8' y='12' font-size='11' text-anchor='middle' fill='%23e8e8e8' font-family='monospace'%3ER%3C/text%3E%3C/svg%3E"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=1.1.3">
+<title>校园网路由器</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1014'/%3E%3Ctext x='8' y='12' font-size='11' text-anchor='middle' fill='%23e8e8e8' font-family='monospace'%3ER%3C/text%3E%3C/svg%3E"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css?v=1.1.4">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -163,12 +163,25 @@
       <p class="hint left">保存后会短暂断网。上游断线时，路由器会自动重新获取地址并重新认证。</p>
     </section>
     <section class="group"><h2><svg class="icon" aria-hidden="true"><use href="#ic-key"/></svg>校园网账号</h2>
-      <p class="hint left">学校要求登录账号才能上网。网络正常时可以不改。</p>
-      <div class="field"><label for="f-user">账号</label><span class="help-tip" id="help-f-user" tabindex="0" role="note" aria-label="帮助：学校发给你的上网账号，通常是学号或手机号。" data-tip="学校发给你的上网账号，通常是学号或手机号。">?</span></div>
+      <p class="hint left"><span id="accountStatus" role="status">正在读取账号…</span></p>
+      <div class="field"><label for="f-user">主账号</label><span class="help-tip" id="help-f-user" tabindex="0" role="note" aria-label="帮助：学校发给你的上网账号，通常是学号或手机号。" data-tip="学校发给你的上网账号，通常是学号或手机号。">?</span></div>
       <input id="f-user" type="text" placeholder="学号或手机号" autocomplete="username" aria-describedby="help-f-user">
       <div class="field"><label for="f-pass">密码</label><span class="help-tip" id="help-f-pass" tabindex="0" role="note" aria-label="帮助：校园网账号的密码，用于自动登录。" data-tip="校园网账号的密码，用于自动登录。">?</span></div>
       <input id="f-pass" type="password" placeholder="校园网密码" autocomplete="current-password" aria-describedby="help-f-pass">
-      <label class="switch-row"><span>断线自动重连<small>网络断开后自动重新登录。</small></span><input id="f-enable" type="checkbox"></label>
+      <div id="backupAccounts">
+        <div class="backup-account hidden" id="backup-2">
+          <div class="backup-head"><label for="f-user2">备用账号 1</label><button type="button" class="link-inline" data-remove-account="2" aria-label="移除备用账号 1">移除</button></div>
+          <input id="f-user2" type="text" placeholder="学号或手机号" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <input id="f-pass2" type="password" aria-label="备用账号 1 密码" placeholder="校园网密码" autocomplete="new-password">
+        </div>
+        <div class="backup-account hidden" id="backup-3">
+          <div class="backup-head"><label for="f-user3">备用账号 2</label><button type="button" class="link-inline" data-remove-account="3" aria-label="移除备用账号 2">移除</button></div>
+          <input id="f-user3" type="text" placeholder="学号或手机号" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <input id="f-pass3" type="password" aria-label="备用账号 2 密码" placeholder="校园网密码" autocomplete="new-password">
+        </div>
+      </div>
+      <button type="button" id="addBackup" aria-controls="backupAccounts"><span aria-hidden="true">＋</span>添加备用账号</button>
+      <label class="switch-row"><span>断线自动重连<small>先用当前账号重连。确认登录失败后，按顺序切换账号，期间可能短暂断网。</small></span><input id="f-enable" type="checkbox"></label>
       <label class="field" for="f-interval">登录状态检查间隔</label>
       <select id="f-interval"><option value="30">30 秒（推荐）</option><option value="60">1 分钟</option><option value="120">2 分钟</option><option value="300">5 分钟</option><option value="600">10 分钟</option></select>
     </section>
@@ -262,6 +275,6 @@
     <p class="err" role="status" id="clientError"></p><button id="clientSave" type="submit" class="primary">保存到路由器</button>
   </form>
 </dialog>
-<script src="usage.js?v=1.1.3"></script>
-<script src="app.js?v=1.1.3"></script>
+<script src="usage.js?v=1.1.4"></script>
+<script src="app.js?v=1.1.4"></script>
 </body></html>
